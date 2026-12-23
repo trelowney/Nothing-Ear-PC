@@ -186,7 +186,7 @@
                             <StackPanel>
                                 <TextBlock Text="ENVIRONMENT &amp; DEVICE" FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMutedBrush}" Margin="0,0,0,6" />
                                 <TextBlock x:Name="StorageSummaryText" FontSize="11.5" Foreground="{DynamicResource ThemeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="RememberedDeviceText" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource ThemeTextMutedBrush}" Margin="0,4,0,10" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="RememberedDeviceText" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource ThemeTextMutedBrush}" Margin="0,4,0,10" TextTrimming="CharacterEllipsis" MaxHeight="72" />
                                 <StackPanel Orientation="Horizontal">
                                     <Button Style="{StaticResource TitleBarActionButtonStyle}"
                                             BorderBrush="{DynamicResource ThemeBorderBrush}"

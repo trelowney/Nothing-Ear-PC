@@ -434,13 +434,26 @@
         /* Remembered Device Spotlight Strip */
         #remembered-spotlight {
             display: none;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 148px;
+            overflow-y: auto;
             padding: 12px 20px;
             border-radius: 18px;
             flex-shrink: 0;
             animation: earRiseIn 0.48s var(--ease-fluid) 40ms both;
+        }
+
+        .spotlight-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-shrink: 0;
+        }
+
+        .spotlight-row.is-connected .spotlight-meta {
+            color: #22c55e;
         }
 
         .spotlight-left {
@@ -786,12 +799,6 @@
 
             <!-- Conditional Spotlight Strip for Recently Connected Device -->
             <div id="remembered-spotlight" class="glass-card">
-                <div class="spotlight-left">
-                    <span class="spotlight-badge">Recent</span>
-                    <span id="spotlight-name" class="spotlight-name"></span>
-                    <span id="spotlight-meta" class="spotlight-meta"></span>
-                </div>
-                <button type="button" class="secondary-btn" style="padding: 7px 16px;" onclick="handleConnectClick()">Quick Connect</button>
             </div>
 
             <!-- Full-Width Bento Supported Hardware Showcase -->
@@ -867,21 +874,68 @@
             `).join("");
         }
 
+        // Address -> connected to this computer. Null until the host reports it (the Linux host does not).
+        let rememberedStatus = null;
+        window.earRememberedStatus = function (status) {
+            rememberedStatus = status;
+            renderRememberedSpotlight();
+        };
+
+        function connectRemembered(device) {
+            if (rememberedStatus && device.bluetoothAddress) {
+                window.chrome.webview.postMessage({ type: "connectRemembered", bluetoothAddress: device.bluetoothAddress });
+            } else {
+                handleConnectClick();
+            }
+        }
+
+        let renderedSpotlight = "";
         function renderRememberedSpotlight() {
             const spot = document.getElementById("remembered-spotlight");
-            const list = Array.isArray(window.__earRememberedDevices) ? window.__earRememberedDevices : [];
-            if (!spot || list.length === 0) {
+            const list = (Array.isArray(window.__earRememberedDevices) ? window.__earRememberedDevices : [])
+                .filter(d => d && (d.deviceName || d.bluetoothAddress));
+            // Redraw only on a change, so a status report cannot swallow a click.
+            const key = JSON.stringify([list, rememberedStatus]);
+            if (!spot || key === renderedSpotlight) {
                 return;
             }
-            const latest = list[0];
-            if (!latest || (!latest.deviceName && !latest.bluetoothAddress)) {
-                return;
-            }
-            const nameEl = document.getElementById("spotlight-name");
-            const metaEl = document.getElementById("spotlight-meta");
-            if (nameEl) nameEl.textContent = latest.deviceName || "Remembered Device";
-            if (metaEl) metaEl.textContent = latest.modelBase ? `${latest.modelBase} · Ready` : "Ready to reconnect";
-            spot.style.display = "flex";
+            renderedSpotlight = key;
+            spot.replaceChildren(...list.map((device, index) => {
+                const connected = rememberedStatus ? !!rememberedStatus[device.bluetoothAddress] : null;
+                const row = document.createElement("div");
+                row.className = "spotlight-row" + (connected ? " is-connected" : "");
+                const left = document.createElement("div");
+                left.className = "spotlight-left";
+                const add = (className, text) => {
+                    const el = document.createElement("span");
+                    el.className = className;
+                    el.textContent = text;
+                    left.appendChild(el);
+                };
+                if (index === 0) {
+                    add("spotlight-badge", "Recent");
+                }
+                add("spotlight-name", device.deviceName || "Remembered Device");
+                if (device.modelBase) {
+                    add("spotlight-meta", device.modelBase);
+                }
+                if (list.some(d => d !== device && d.deviceName === device.deviceName)) {
+                    // Two pairs of the same name: tell them apart by the end of the address.
+                    add("spotlight-meta", (device.bluetoothAddress || "").slice(-5));
+                }
+                add("spotlight-meta", connected === null ? "Ready to reconnect" : connected ? "Connected" : "Not connected");
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "secondary-btn";
+                button.style.padding = "7px 16px";
+                button.textContent = "Quick Connect";
+                button.disabled = connected === false;
+                button.style.opacity = button.disabled ? "0.45" : "";
+                button.onclick = () => connectRemembered(device);
+                row.append(left, button);
+                return row;
+            }));
+            spot.style.display = list.length ? "flex" : "none";
         }
 
         function installSpotlightPointerTracking() {

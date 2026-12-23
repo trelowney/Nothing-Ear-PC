@@ -68,4 +68,19 @@ public sealed class PersonalSoundGuardTests
         g.Reset();
         Assert.Equal(PersonalSoundAction.Restore, Report(g, false));
     }
+
+    [Fact]
+    public void DuringLdac_TriesOnceAndResumesAfterwards()
+    {
+        _expected[Device] = true;
+        var g = new PersonalSoundGuard(_expected);
+        PersonalSoundAction Ldac(bool on) => g.DeviceReported(Device, on, true, _now = _now.AddSeconds(10), ldac: true);
+
+        Assert.Equal(PersonalSoundAction.Restore, Ldac(false));
+        Assert.Equal(PersonalSoundAction.None, Ldac(false));
+        Assert.Equal(PersonalSoundAction.None, Ldac(false));
+        Assert.True(_expected[Device]);
+        Assert.Equal(PersonalSoundAction.Restore, Report(g, false));
+        Assert.Equal(PersonalSoundAction.Restored, Report(g, true));
+    }
 }

@@ -32,6 +32,7 @@ public sealed class AppSettings
     public bool PersonalSoundGuardEnabled { get; set; } = true;
     /// <summary>Last wanted personal sound profile state per headphones.</summary>
     public Dictionary<string, bool> PersonalSoundExpected { get; set; } = [];
+    public WindowBounds? MainWindowBounds { get; set; }
     public List<AppProfile> AppProfiles { get; set; } = [];
     public List<EqProfile> EqProfiles { get; set; } = [];
     public Dictionary<string, string> Hotkeys { get; set; } = [];

@@ -33,7 +33,7 @@ public sealed class PersonalSoundGuard(IDictionary<string, bool> expected)
         _ignoreReportsUntil = now + SettleTime;
     }
 
-    public PersonalSoundAction DeviceReported(string device, bool enabled, bool guardEnabled, DateTime now)
+    public PersonalSoundAction DeviceReported(string device, bool enabled, bool guardEnabled, DateTime now, bool ldac = false)
     {
         if (now < _ignoreReportsUntil)
         {
@@ -57,6 +57,13 @@ public sealed class PersonalSoundGuard(IDictionary<string, bool> expected)
 
         if (!expected.TryGetValue(device, out bool wanted) || !wanted || _gaveUp)
         {
+            return PersonalSoundAction.None;
+        }
+
+        if (ldac && _attempts >= 1)
+        {
+            // The headphones may refuse the profile during LDAC. Wait until it ends instead of fighting them.
+            _restoring = false;
             return PersonalSoundAction.None;
         }
 

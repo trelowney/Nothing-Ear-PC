@@ -126,10 +126,11 @@ public partial class SettingsDialog : Window
             RememberedDeviceText.Text = T("Remembered devices: None");
             ForgetDeviceButton.IsEnabled = false;
         }
-        else if (!string.IsNullOrWhiteSpace(_settings.LastDeviceAddress))
+        else if (count > 0)
         {
-            string extra = count > 1 ? $" (+{count - 1})" : "";
-            RememberedDeviceText.Text = T("Last: {0}", $"{_settings.LastDeviceName} ({_settings.LastDeviceAddress}){extra}");
+            RememberedDeviceText.Text = string.Join(Environment.NewLine, _settings.RememberedDevices
+                .OrderByDescending(d => d.LastConnectedUtc)
+                .Select(d => $"{d.DeviceName} · {d.ModelBase} ({d.BluetoothAddress})"));
             ForgetDeviceButton.IsEnabled = true;
         }
         else

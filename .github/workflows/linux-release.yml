@@ -13,6 +13,10 @@ permissions:
 
 env:
   EAR_WEB_COMMIT: 108c85457722f10475873f84425964cc0414bd1f
+  # Names the first branch of new repositories, which Git otherwise warns about.
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
 
 jobs:
   test-and-smoke:
@@ -74,6 +78,10 @@ jobs:
           dbus-run-session -- ./out-verify/NothingEarPC --dbus-sni-test
 
       - name: Run headless WebKitGTK smoke and Mock-BT end-to-end tests
+        env:
+          # The runner has neither a graphics card nor an accessibility service.
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          NO_AT_BRIDGE: '1'
         run: |
           dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' ./out-verify/NothingEarPC --smoke-test --portable
           dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' ./out-verify/NothingEarPC --mock-bt-test --portable

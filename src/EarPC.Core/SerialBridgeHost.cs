@@ -53,6 +53,9 @@ public sealed class SerialBridgeHost : IAsyncDisposable
         DeviceAuthorized?.Invoke(choice);
     }
 
+    public Task<bool> IsDeviceConnectedAsync(string bluetoothAddress, CancellationToken cancellationToken = default) =>
+        _transport.IsDeviceConnectedAsync(bluetoothAddress, cancellationToken);
+
     public async Task<BluetoothDeviceChoice?> FindConnectedDeviceChoiceAsync(
         string bluetoothAddress,
         CancellationToken cancellationToken = default)

@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private DateTime? _connectedSinceUtc;
     private bool _exitRestoreDone;
     private bool _updateOffered;
+    private WindowPlacementService? _placement;
     private readonly LowBatteryMonitor _lowBatteryMonitor = new();
     private SerialBridgeHost? _serialBridge;
     private MockNothingBluetoothTransport? _mockTransport;
@@ -96,6 +97,9 @@ public partial class MainWindow : Window
             _trayIcon.BluetoothSettingsRequested += () => OpenExternalUri("ms-settings:bluetooth");
             _trayIcon.ExitRequested += () => Dispatcher.Invoke(ForceExit);
 
+            _placement = new WindowPlacementService(this, _settings.MainWindowBounds);
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
             _hotkeys = new GlobalHotkeyService(this);
             _hotkeys.ActionRequested += action => Dispatcher.InvokeAsync(() => RunHotkeyActionAsync(action));
 
@@ -119,9 +123,10 @@ public partial class MainWindow : Window
         {
             Show();
         }
+        _placement?.EnsureOnScreen();
         if (WindowState == WindowState.Minimized)
         {
-            WindowState = WindowState.Normal;
+            WindowState = _placement?.Current is { Maximized: true } ? WindowState.Maximized : WindowState.Normal;
         }
         Activate();
         Topmost = true;
@@ -218,6 +223,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        SaveWindowPlacement();
         if (!_forceExit && !_smokeTestMode && !_mockBtTestMode && _settings.CloseToTray)
         {
             e.Cancel = true;
@@ -225,8 +231,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() => _placement?.EnsureOnScreen());
+
+    private void SaveWindowPlacement()
+    {
+        if (_placement?.Current is not { } bounds || bounds == _settings.MainWindowBounds)
+        {
+            return;
+        }
+        lock (_settingsLock)
+        {
+            _settings.MainWindowBounds = bounds;
+            AppSettingsStore.Save(_environment, _settings);
+        }
+    }
+
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _profileTimer?.Stop();
         try { _autoConnectCts.Cancel(); } catch { }
@@ -489,6 +511,10 @@ public partial class MainWindow : Window
                     HandlePersonalSound(
                         doc.RootElement.GetProperty("source").GetString() == "user",
                         doc.RootElement.GetProperty("enabled").GetBoolean());
+                    break;
+
+                case "connectRemembered":
+                    _ = ConnectRememberedAsync(doc.RootElement.GetProperty("bluetoothAddress").GetString());
                     break;
 
                 case "showMainWindow":
@@ -961,13 +987,14 @@ public partial class MainWindow : Window
         string device = $"{state.ModelBase}|{state.DeviceName}";
         bool? before = _settings.PersonalSoundExpected.TryGetValue(device, out bool old) ? old : null;
         var action = PersonalSoundAction.None;
+        bool ldac = A2dpStatusReader.Read(Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress)?.Codec == "LDAC";
         if (changedByUser)
         {
             _personalSoundGuard.UserChanged(device, enabled, DateTime.UtcNow);
         }
         else
         {
-            action = _personalSoundGuard.DeviceReported(device, enabled, _settings.PersonalSoundGuardEnabled, DateTime.UtcNow);
+            action = _personalSoundGuard.DeviceReported(device, enabled, _settings.PersonalSoundGuardEnabled, DateTime.UtcNow, ldac);
         }
 
         bool? after = _settings.PersonalSoundExpected.TryGetValue(device, out bool now) ? now : null;
@@ -987,6 +1014,11 @@ public partial class MainWindow : Window
         if (action == PersonalSoundAction.Restore)
         {
             _ = DispatchFlyoutCommandAsync(new { action = "setPersonalSound", enabled = true });
+            return;
+        }
+        if (ldac)
+        {
+            // It switches off often with LDAC, so a message each time would only disturb.
             return;
         }
         bool restored = action == PersonalSoundAction.Restored;
@@ -1299,6 +1331,73 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Tells the connection page which remembered headphones are connected to this computer.</summary>
+    private async Task ReportRememberedStatusAsync(List<RememberedBluetoothDevice> remembered, CancellationToken ct)
+    {
+        if (!_isOnHomeHub || _serialBridge is null || remembered.Count == 0 || !await Dispatcher.InvokeAsync(() => IsVisible))
+        {
+            return;
+        }
+        var status = new Dictionary<string, bool>();
+        foreach (string address in remembered.Select(d => d.BluetoothAddress))
+        {
+            try
+            {
+                status[address] = await _serialBridge.IsDeviceConnectedAsync(address, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                status[address] = false;
+            }
+        }
+        string json = JsonSerializer.Serialize(status);
+        await Dispatcher.InvokeAsync(() => WebView.CoreWebView2?.ExecuteScriptAsync($"window.earRememberedStatus?.({json});"));
+    }
+
+    private async Task ConnectRememberedAsync(string? address)
+    {
+        RememberedBluetoothDevice? remembered;
+        lock (_settingsLock)
+        {
+            remembered = _settings.RememberedDevices.FirstOrDefault(d =>
+                string.Equals(d.BluetoothAddress, address, StringComparison.OrdinalIgnoreCase));
+        }
+        if (remembered is null || _serialBridge is null)
+        {
+            return;
+        }
+        try
+        {
+            if (await _serialBridge.FindConnectedDeviceChoiceAsync(remembered.BluetoothAddress) is { } choice)
+            {
+                await OpenRememberedAsync(remembered, choice);
+            }
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.Record("ERR", "connect", ex.Message);
+        }
+    }
+
+    private Task OpenRememberedAsync(RememberedBluetoothDevice remembered, BluetoothDeviceChoice choice) =>
+        Dispatcher.InvokeAsync(async () =>
+        {
+            if (!_isOnHomeHub || _serialBridge is null || _serialBridge.HasOpenPorts || WebView.CoreWebView2 is null)
+            {
+                return;
+            }
+
+            _serialBridge.AuthorizeDeviceChoice(choice);
+            string payloadJson = JsonSerializer.Serialize(new
+            {
+                bluetoothAddress = choice.BluetoothAddress,
+                deviceName = string.IsNullOrWhiteSpace(choice.DeviceName) ? remembered.DeviceName : choice.DeviceName,
+                sku = remembered.Sku,
+                modelJson = remembered.ModelJson
+            });
+            await WebView.CoreWebView2.ExecuteScriptAsync($"window.earDesktopAutoConnect?.({payloadJson});");
+        }).Task.Unwrap();
+
     private async Task RunAutoConnectMonitorAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
@@ -1316,6 +1415,8 @@ public partial class MainWindow : Window
                         .OrderByDescending(d => d.LastConnectedUtc)
                         .ToList();
                 }
+
+                await ReportRememberedStatusAsync(snapshot, ct);
 
                 if (!autoConnectEnabled ||
                     snapshot.Count == 0 ||
@@ -1379,23 +1480,7 @@ public partial class MainWindow : Window
                     _autoConnectCooldowns[remembered.BluetoothAddress] = DateTime.UtcNow;
                     _autoConnectAttempts[remembered.BluetoothAddress] = priorAttempts + 1;
 
-                    await Dispatcher.InvokeAsync(async () =>
-                    {
-                        if (!_isOnHomeHub || _serialBridge is null || _serialBridge.HasOpenPorts || WebView.CoreWebView2 is null)
-                        {
-                            return;
-                        }
-
-                        _serialBridge.AuthorizeDeviceChoice(connectedChoice);
-                        string payloadJson = JsonSerializer.Serialize(new
-                        {
-                            bluetoothAddress = connectedChoice.BluetoothAddress,
-                            deviceName = string.IsNullOrWhiteSpace(connectedChoice.DeviceName) ? remembered.DeviceName : connectedChoice.DeviceName,
-                            sku = remembered.Sku,
-                            modelJson = remembered.ModelJson
-                        });
-                        await WebView.CoreWebView2.ExecuteScriptAsync($"window.earDesktopAutoConnect?.({payloadJson});");
-                    });
+                    await OpenRememberedAsync(remembered, connectedChoice);
 
                     break;
                 }

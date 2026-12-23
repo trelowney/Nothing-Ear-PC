@@ -18,10 +18,14 @@ Modified version of MR-1124/Nothing-Ear-PC v2.0.0. The additions are in the Wind
 - Codec, bitrate, sampling rate and bit depth readout for the Alternative A2DP Driver.
 - Czech interface and a language setting.
 - Automatic updates of the installed and portable Windows app, after asking.
+- Overview of all remembered headphones on the connection page, with their connection state.
+- The window reopens with its last size, position and monitor, or on the primary monitor when that one is gone.
 - `--anc adaptive` command.
 
 ### Fixed
 - The tray panel showed noise control as off, because reading the headphones slowed down while the window was hidden.
+- The white marker of noise control and bass was off center in narrower windows.
+- During LDAC, the personal sound guard turns the profile on once and shows no messages.
 - The log file contained full Bluetooth addresses in some lines.
 
 ### Changed

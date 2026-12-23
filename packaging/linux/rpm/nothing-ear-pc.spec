@@ -39,7 +39,7 @@ mkdir -p %{buildroot}/usr/share/icons/hicolor/512x512/apps
 
 cp -a %{_sourcedir}/payload/* %{buildroot}/opt/nothing-ear-pc/
 chmod 0755 %{buildroot}/opt/nothing-ear-pc/NothingEarPC
-ln -s /opt/nothing-ear-pc/NothingEarPC %{buildroot}/usr/bin/nothing-ear-pc
+ln -s ../../opt/nothing-ear-pc/NothingEarPC %{buildroot}/usr/bin/nothing-ear-pc
 install -m 0644 %{_sourcedir}/nothing-ear-pc.desktop %{buildroot}/usr/share/applications/nothing-ear-pc.desktop
 install -m 0644 %{_sourcedir}/io.github.mr1124.nothing_ear_pc.metainfo.xml %{buildroot}/usr/share/metainfo/io.github.mr1124.nothing_ear_pc.metainfo.xml
 install -m 0644 %{_sourcedir}/nothing-ear-pc.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/nothing-ear-pc.png

@@ -140,7 +140,7 @@ mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/opt/nothing-ear-pc" "$DEB_ROOT/usr/bin" \
          "$DEB_ROOT/usr/share/doc/nothing-ear-pc"
 cp -a '/stage/installed-__RID__/.' "$DEB_ROOT/opt/nothing-ear-pc/"
 chmod 0755 "$DEB_ROOT/opt/nothing-ear-pc/NothingEarPC"
-ln -s /opt/nothing-ear-pc/NothingEarPC "$DEB_ROOT/usr/bin/nothing-ear-pc"
+ln -s ../../opt/nothing-ear-pc/NothingEarPC "$DEB_ROOT/usr/bin/nothing-ear-pc"
 install -m 0644 /repo/packaging/linux/desktop/nothing-ear-pc.desktop "$DEB_ROOT/usr/share/applications/nothing-ear-pc.desktop"
 install -m 0644 /repo/packaging/linux/desktop/io.github.mr1124.nothing_ear_pc.metainfo.xml "$DEB_ROOT/usr/share/metainfo/io.github.mr1124.nothing_ear_pc.metainfo.xml"
 install -m 0644 /repo/icons/dark_mode.png "$DEB_ROOT/usr/share/icons/hicolor/512x512/apps/nothing-ear-pc.png"

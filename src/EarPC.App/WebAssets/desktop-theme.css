@@ -390,6 +390,11 @@ html.ear-bento-mode #ring_button-c {
     transition: background-color 0.2s var(--ease-fluid), transform 0.2s var(--ease-fluid), border-color 0.2s var(--ease-fluid) !important;
 }
 
+/* Upstream shifts the right button for its own English label; center it below the battery instead */
+html.ear-bento-mode #right_ear #ring_button_r {
+    margin-left: auto !important;
+}
+
 html.ear-bento-mode #ring_button button:hover,
 html.ear-bento-mode #ring_button-l:hover,
 html.ear-bento-mode #ring_button-r:hover,
@@ -473,9 +478,13 @@ html.ear-bento-mode .ear-bento-bass {
 html.ear-bento-mode .ear-bento-anc > *,
 html.ear-bento-mode .ear-bento-bass > * {
     width: 305px !important;
-    max-width: 100% !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
+    max-width: none !important;
+    flex-shrink: 0 !important;
+    /* In a narrower tile only the empty sides overflow, equally on both sides. Squeezing the block would move
+       the buttons away from the pill, whose position upstream sets in fixed pixels. */
+    align-self: center !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
 }
 
 html.ear-bento-mode .ear-bento-controls:not(:has(.ear-bento-bass)) .ear-bento-quick {
@@ -607,7 +616,7 @@ html.ear-bento-mode #cont > #settings_subtitle {
 }
 
 /* Responsive fallback for narrower windows */
-@media (max-width: 980px) {
+@media (max-width: 1030px) {
     html.ear-bento-mode .ear-bento-stage {
         grid-template-columns: 1fr !important;
     }
