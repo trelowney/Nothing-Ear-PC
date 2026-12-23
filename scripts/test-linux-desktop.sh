@@ -112,17 +112,17 @@ xdotool key ctrl+alt+n
 expect "changed shortcut works" .state.anc.mode on
 if "${APP}" --portable --run nonsense >/dev/null 2>&1; then fail "unknown action was accepted"; fi
 
+cp -L "$(command -v xterm)" "${WORK}/otherterm"
 xterm &
 XTERM_PID=$!
 expect "program profile applies to the active window" .state.anc.mode transparency
+"${WORK}/otherterm" &
+OTHER_PID=$!
+expect "previous setting returns when another program is active" .state.anc.mode on
+kill "${OTHER_PID}"
+expect "program profile applies again" .state.anc.mode transparency
 kill "${XTERM_PID}"
-xdotool windowactivate --sync "$(main_window)" || true
-xclock &
-XCLOCK_PID=$!
-sleep 1
-xdotool search --name xclock windowactivate --sync || true
-expect "previous setting returns" .state.anc.mode on
-kill "${XCLOCK_PID}"
+expect "previous setting returns when the program is closed" .state.anc.mode on
 
 xdotool key ctrl+alt+f
 sleep 2

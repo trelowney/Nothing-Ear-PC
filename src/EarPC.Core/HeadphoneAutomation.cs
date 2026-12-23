@@ -67,6 +67,11 @@ public sealed class HeadphoneAutomation(
             }
             _candidateProgram = activeProgram;
         }
+        else if (activeProgramKnown && _activeProgram is { } last && _profiles.HasPendingRestore && !runningPrograms().Contains(last))
+        {
+            // The program was closed and nothing else took its place, only this app or an empty desktop.
+            _activeProgram = _candidateProgram = null;
+        }
 
         // Right after connecting the page still shows defaults; wait until real values were read.
         if (_connectedSince is not { } since || (_utcNow() - since).TotalSeconds < 3)

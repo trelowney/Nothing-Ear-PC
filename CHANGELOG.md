@@ -16,6 +16,7 @@ Nobody has tried the Linux and macOS apps with real headphones yet. They were te
 - `--run <action>` performs any shortcut action from the command line, and `--open profiles` or `--open settings` opens that window.
 
 ### Fixed
+- A program profile stayed on after its program was closed, if only this app or an empty desktop was left.
 - On Linux, quick changes could reach the headphones or the tray panel in the wrong order.
 - The Linux packages linked to the original project instead of this one.
 

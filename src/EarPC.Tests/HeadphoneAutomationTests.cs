@@ -55,6 +55,24 @@ public sealed class HeadphoneAutomationTests
     }
 
     [Fact]
+    public async Task ProfileEndsWhenItsProgramIsClosedAndOnlyThisAppIsActive()
+    {
+        _settings.AppProfiles.Add(new AppProfile { Name = "Call", Programs = "discord", Anc = "transparency" });
+        var automation = Create();
+        automation.UpdateState(Connected());
+        Pass(4);
+        await automation.FollowProgramsAsync("discord", () => None);
+        await automation.FollowProgramsAsync("discord", () => None);
+        automation.UpdateState(Connected("transparency"));
+
+        _sent.Clear();
+        await automation.FollowProgramsAsync(null, () => new HashSet<string> { "discord" });
+        Assert.Empty(_sent);
+        await automation.FollowProgramsAsync(null, () => None);
+        Assert.Contains("high", string.Concat(_sent));
+    }
+
+    [Fact]
     public async Task ProfileForAnActiveWindowFollowsRunningProgramsWhereTheWindowIsUnknown()
     {
         _settings.AppProfiles.Add(new AppProfile { Name = "Call", Programs = "discord", Anc = "off" });
