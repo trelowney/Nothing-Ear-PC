@@ -26,7 +26,8 @@ jobs:
         include:
           - os: macos-15
             arch: arm64
-          - os: macos-15-intel
+          # GitHub rarely has a free Intel Mac, so the Intel app is built and tested through Rosetta.
+          - os: macos-15
             arch: x64
     runs-on: ${{ matrix.os }}
     steps:
@@ -55,6 +56,10 @@ jobs:
 
       - name: Build the app and its packages
         run: bash scripts/build-macos-release.sh osx-${{ matrix.arch }}
+
+      - name: Prepare Rosetta
+        if: matrix.arch == 'x64' && runner.arch == 'ARM64'
+        run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
 
       - name: Check the Bluetooth interface and a simulated channel
         run: dist/macos/staging-${{ matrix.arch }}/NothingEarPC.app/Contents/MacOS/NothingEarPC --self-test

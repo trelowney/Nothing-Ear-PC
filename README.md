@@ -67,7 +67,7 @@ The files are not code-signed, so Windows may warn about an unknown publisher. Y
 | Noise control, bass and low latency inside program profiles, more than one pair of headphones | Simulated only |
 | SBC and AAC readout | Not tested |
 | Linux app: connecting, noise control, program profiles, shortcuts, window memory | Automated tests on Ubuntu 24.04 and 26.04 desktops under X11, with simulated headphones. **Not tried with real headphones**, on Wayland or on other distributions. |
-| macOS app: the same areas | Automated tests on macOS 15, Apple silicon and Intel, with simulated headphones. **Not tried with real headphones.** |
+| macOS app: the same areas | Automated tests on macOS 15 on Apple silicon, the Intel version through Rosetta, with simulated headphones. **Not tried with real headphones.** |
 
 ## Get the app
 
