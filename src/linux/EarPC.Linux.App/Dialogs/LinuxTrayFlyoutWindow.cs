@@ -278,7 +278,7 @@ internal sealed class LinuxTrayFlyoutWindow
         LinuxGtkInterop.gtk_box_pack_start(root, sep, false, false, 0);
 
         var footer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 4);
-        var credit = LinuxGtkInterop.gtk_label_new($"MR-1124 · v{LinuxDesktopBridgeHelpers.GetAppVersion()}");
+        var credit = LinuxGtkInterop.gtk_label_new($"trelowney edition · v{LinuxDesktopBridgeHelpers.GetAppVersion()}");
         LinuxGtkInterop.gtk_label_set_xalign(credit, 0f);
         LinuxGtkInterop.gtk_widget_set_valign(credit, LinuxGtkInterop.GtkAlignCenter);
         AddCssClass(credit, "ear-flyout-credit");

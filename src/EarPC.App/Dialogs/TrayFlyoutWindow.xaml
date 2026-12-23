@@ -408,8 +408,19 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                            <TextBlock Text="&#x2665;" FontSize="10.5" Foreground="#D71921" VerticalAlignment="Center" Margin="0,0,4,0" />
-                            <TextBlock x:Name="FlyoutCreditAuthorText" Text="MR-1124" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FlyoutTextPrimaryBrush}" VerticalAlignment="Center" />
+                            <Button Click="ProjectPage_Click" ToolTip="Open the trelowney edition on GitHub" AutomationProperties.Name="Open the trelowney edition on GitHub" Cursor="Hand" VerticalAlignment="Center">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="Transparent">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="FlyoutCreditAuthorText" Text="trelowney edition" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FlyoutTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text=" &#x2197;" FontSize="10.5" FontWeight="SemiBold" Foreground="#D71921" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                             <TextBlock x:Name="FlyoutVersionText" Text=" · v2.0.0" FontFamily="Consolas" FontSize="10" Foreground="{DynamicResource FlyoutTextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
 

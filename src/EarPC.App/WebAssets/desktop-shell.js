@@ -1127,7 +1127,7 @@
             const credit = document.createElement("div");
             credit.id = "mr1124_credit_line";
             const ver = window.__earAppVersion ? ` · v${window.__earAppVersion}` : "";
-            credit.innerHTML = `Developed with <span class="credit-heart">&#9829;</span> by <strong>MR-1124</strong>${ver}`;
+            credit.innerHTML = `<strong>trelowney edition</strong> · <span>based on the app by MR-1124</span>${ver}`;
             sub.appendChild(credit);
         }
     }

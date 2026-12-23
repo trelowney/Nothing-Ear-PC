@@ -41,6 +41,7 @@ public partial class TrayFlyoutWindow : Window
 
     public event Action<object>? CommandRequested;
     public event Action? OpenMainWindowRequested;
+    public event Action? ProjectPageRequested;
     public event Action? QuitRequested;
     public event Action? ThemeToggleRequested;
 
@@ -497,6 +498,12 @@ public partial class TrayFlyoutWindow : Window
     {
         Hide();
         OpenMainWindowRequested?.Invoke();
+    }
+
+    private void ProjectPage_Click(object sender, RoutedEventArgs e)
+    {
+        Hide();
+        ProjectPageRequested?.Invoke();
     }
 
     private void QuitApp_Click(object sender, RoutedEventArgs e)

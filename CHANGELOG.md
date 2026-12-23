@@ -6,6 +6,18 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ---
 
+## [2.1.1] — 2026-12-23 (trelowney fork)
+
+### Added
+- The Windows app follows the light or dark mode of Windows by default. Settings offers System, Dark and Light. A theme chosen in an earlier version stays.
+- Clicking the version number in the title bar checks for updates and offers a new version.
+- The title bar, tray panel, settings and connection page say that this is the trelowney edition and link to its GitHub page.
+
+### Fixed
+- "Report Issue" led to the original project instead of this one.
+
+---
+
 ## [2.1.0] — 2026-12-23 (trelowney fork)
 
 Modified version of MR-1124/Nothing-Ear-PC v2.0.0. The additions are in the Windows app.

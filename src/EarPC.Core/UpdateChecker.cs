@@ -19,6 +19,7 @@ public sealed record UpdateCheckResult(
 public static class UpdateChecker
 {
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/trelowney/Nothing-Ear-PC/releases/latest";
+    public const string RepositoryUrl = "https://github.com/trelowney/Nothing-Ear-PC";
     public const string ReleasesPageUrl = "https://github.com/trelowney/Nothing-Ear-PC/releases/latest";
 
     private static readonly HttpClient DefaultClient = CreateClient();

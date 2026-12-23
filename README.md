@@ -51,7 +51,7 @@ The Windows app checks this repository at startup and once a day. When a new ver
 - **Portable** needs no other confirmation. Keep it in a writable folder.
 - **Installed** also asks for administrator rights, because it lives in Program Files.
 
-The files are not code-signed, so Windows may warn about an unknown publisher. You can turn the check off in Settings. On Linux, the app announces a new version and you install the package yourself.
+The files are not code-signed, so Windows may warn about an unknown publisher. You can turn the check off in Settings. Click the version number in the title bar to check at any time. On Linux, the app announces a new version and you install the package yourself.
 
 ### What has been tested
 
@@ -106,7 +106,7 @@ Select an image for the full-size view. These captures come from the original v2
 | Tune your sound | Noise cancellation, transparency, bass enhancement, EQ presets, custom EQ and spatial audio |
 | Customize your device | Touch gestures, in-ear detection, low latency and dual connection |
 | Check your device | Earbud, headphone and case battery levels, low-battery alerts, firmware version and Find My Earbuds |
-| Keep controls nearby | Tray flyout, launch at login, automatic reconnection and light or dark mode |
+| Keep controls nearby | Tray flyout, launch at login, automatic reconnection and light or dark mode, by default the same as in Windows |
 
 Features depend on your model and firmware. The app communicates directly with your device using Windows WinRT or Linux BlueZ.
 

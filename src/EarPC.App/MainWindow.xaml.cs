@@ -58,6 +58,8 @@ public partial class MainWindow : Window
     private bool _mockBtDisconnectTested;
     private readonly List<string> _smokeErrors = [];
 
+    private bool _isLightApplied;
+
     public MainWindow(
         AppEnvironment environment,
         bool debugMode,
@@ -65,6 +67,7 @@ public partial class MainWindow : Window
         bool mockBtTestMode = false,
         bool startInTray = false)
     {
+        AppSettings.SystemUsesLightTheme = AppThemeService.WindowsUsesLightApps;
         _environment = environment;
         _settings = AppSettingsStore.Load(environment);
         _diagnostics.AttachLogDirectory(environment.LogsDirectory);
@@ -88,6 +91,7 @@ public partial class MainWindow : Window
             _flyoutWindow = new TrayFlyoutWindow();
             _flyoutWindow.CommandRequested += cmd => Dispatcher.InvokeAsync(() => DispatchFlyoutCommandAsync(cmd));
             _flyoutWindow.OpenMainWindowRequested += () => Dispatcher.Invoke(RestoreFromTray);
+            _flyoutWindow.ProjectPageRequested += () => OpenExternalUri(UpdateChecker.RepositoryUrl);
             _flyoutWindow.QuitRequested += () => Dispatcher.Invoke(ForceExit);
             _flyoutWindow.ThemeToggleRequested += () => Dispatcher.Invoke(ToggleThemeAndPersist);
 
@@ -99,6 +103,7 @@ public partial class MainWindow : Window
 
             _placement = new WindowPlacementService(this, _settings.MainWindowBounds);
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
             _hotkeys = new GlobalHotkeyService(this);
             _hotkeys.ActionRequested += action => Dispatcher.InvokeAsync(() => RunHotkeyActionAsync(action));
@@ -233,6 +238,14 @@ public partial class MainWindow : Window
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() => _placement?.EnsureOnScreen());
 
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
+    {
+        if (_settings.FollowsSystemTheme && _settings.IsLightTheme != _isLightApplied)
+        {
+            ApplyTheme(_settings.IsLightTheme, animate: true);
+        }
+    });
+
     private void SaveWindowPlacement()
     {
         if (_placement?.Current is not { } bounds || bounds == _settings.MainWindowBounds)
@@ -249,6 +262,7 @@ public partial class MainWindow : Window
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _profileTimer?.Stop();
         try { _autoConnectCts.Cancel(); } catch { }
@@ -1161,16 +1175,73 @@ public partial class MainWindow : Window
             _trayIcon?.ShowNotification("Nothing Ear (PC)", msg);
             return true;
         }
-        await OfferUpdateAsync(result, IsVisible ? this : null, text => _trayIcon?.ShowNotification("Nothing Ear (PC)", text));
+        Action<string> notify = text => _trayIcon?.ShowNotification("Nothing Ear (PC)", text);
+        if (await OfferUpdateAsync(result, IsVisible ? this : null, notify) is { } error)
+        {
+            notify(error);
+        }
         return true;
     }
 
-    /// <summary>Asks the user, then downloads the new version, installs it and starts the app again.</summary>
-    public async Task OfferUpdateAsync(UpdateCheckResult update, Window? owner, Action<string> showStatus)
+    private void EditionBadgeButton_Click(object sender, RoutedEventArgs e) => OpenExternalUri(UpdateChecker.RepositoryUrl);
+
+    private async void VersionBadgeButton_Click(object sender, RoutedEventArgs e)
+    {
+        VersionBadgeButton.IsEnabled = false;
+        string? message = await CheckForUpdatesNowAsync(this, text => VersionBadgeText.Text = text);
+        VersionBadgeText.Text = $"v{AppThemeService.GetAppVersion()}";
+        VersionBadgeButton.IsEnabled = true;
+        if (message is not null)
+        {
+            System.Windows.MessageBox.Show(this, message, "Nothing Ear (PC)", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    /// <summary>
+    /// Checks for a new version on request and offers it. Returns the message to show at the end,
+    /// or null when the user already got an answer in a dialog.
+    /// </summary>
+    public async Task<string?> CheckForUpdatesNowAsync(Window owner, Action<string> showStatus)
+    {
+        string lang = _settings.Language;
+        showStatus(LocalizationService.Get("update_checking", lang));
+        var result = await UpdateChecker.CheckForUpdateAsync(AppThemeService.GetAppVersion(), portable: _environment.IsPortable);
+        if (!result.Success)
+        {
+            return LocalizationService.Get("update_failed", lang, result.Error ?? "error");
+        }
+        if (!result.UpdateAvailable || result.LatestVersion is null)
+        {
+            return LocalizationService.Get("update_up_to_date", lang, result.CurrentVersion);
+        }
+
+        showStatus(LocalizationService.Get("update_available", lang, result.LatestVersion));
+        if (result.DownloadUrl is not null)
+        {
+            return await OfferUpdateAsync(result, owner, showStatus);
+        }
+        if (Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+            System.Windows.MessageBox.Show(
+                owner,
+                UiText.T("A newer version (v{0}) is available. Open the GitHub release page?", result.LatestVersion),
+                "Nothing Ear (PC)",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information) == MessageBoxResult.Yes)
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Asks the user, then downloads the new version, installs it and starts the app again.
+    /// Returns an error message, or null.
+    /// </summary>
+    private async Task<string?> OfferUpdateAsync(UpdateCheckResult update, Window? owner, Action<string> showStatus)
     {
         if (_updateOffered)
         {
-            return;
+            return null;
         }
         _updateOffered = true;
         try
@@ -1185,7 +1256,7 @@ public partial class MainWindow : Window
                 : System.Windows.MessageBox.Show(owner, question, "Nothing Ear (PC)", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
             {
-                return;
+                return null;
             }
 
             showStatus(UiText.T("Downloading version {0}...", update.LatestVersion!));
@@ -1197,11 +1268,12 @@ public partial class MainWindow : Window
                 updater.StartApply(Environment.ProcessPath!, startMinimized: false);
             });
             ForceExit();
+            return null;
         }
         catch (Exception ex)
         {
             _diagnostics.Record("UPD", "install", ex.Message);
-            showStatus(UiText.T("The update could not be downloaded: {0}", ex.Message));
+            return UiText.T("The update could not be downloaded: {0}", ex.Message);
         }
         finally
         {
@@ -1525,6 +1597,7 @@ public partial class MainWindow : Window
 
     private void ApplyTheme(bool isLight, bool animate)
     {
+        _isLightApplied = isLight;
         AppThemeService.ApplyApplicationBrushes(isLight, animate);
         AppThemeService.CrossFadeIconPair(TitleBarDarkLogo, TitleBarLightLogo, isLight, animate);
         NativeWindowChrome.ApplyThemeFrame(this, isLight);

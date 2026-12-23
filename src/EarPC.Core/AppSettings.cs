@@ -24,7 +24,8 @@ public sealed class AppSettings
     public int LowBatteryThreshold { get; set; } = 20;
     public bool GlobalHotkeysEnabled { get; set; } = false;
     public string Language { get; set; } = "en";
-    public string Theme { get; set; } = "dark";
+    /// <summary>"system", "dark" or "light".</summary>
+    public string Theme { get; set; } = "system";
     public string? LastDeviceName { get; set; }
     public string? LastDeviceAddress { get; set; }
     public List<RememberedBluetoothDevice> RememberedDevices { get; set; } = [];
@@ -37,7 +38,15 @@ public sealed class AppSettings
     public List<EqProfile> EqProfiles { get; set; } = [];
     public Dictionary<string, string> Hotkeys { get; set; } = [];
 
-    public bool IsLightTheme => string.Equals(Theme, "light", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Tells whether the system uses light apps; dark is used where this is not known.</summary>
+    public static Func<bool>? SystemUsesLightTheme { get; set; }
+
+    public bool FollowsSystemTheme => !string.Equals(Theme, "light", StringComparison.OrdinalIgnoreCase) &&
+                                      !string.Equals(Theme, "dark", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsLightTheme => FollowsSystemTheme
+        ? SystemUsesLightTheme?.Invoke() ?? false
+        : string.Equals(Theme, "light", StringComparison.OrdinalIgnoreCase);
 
     public RememberedBluetoothDevice? FindRememberedDevice(string? bluetoothAddress, string? deviceName = null)
     {

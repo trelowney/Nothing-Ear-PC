@@ -298,4 +298,24 @@ public sealed class DesktopFeaturesTests
             throw new TimeoutException($"Timed out waiting for '{eventType}' on '{portId}'.");
         }
     }
+
+    [Theory]
+    [InlineData("system", true, true)]
+    [InlineData("system", false, false)]
+    [InlineData("dark", true, false)]
+    [InlineData("light", false, true)]
+    public void Theme_FollowsSystemUnlessChosen(string theme, bool systemIsLight, bool expected)
+    {
+        var previous = AppSettings.SystemUsesLightTheme;
+        try
+        {
+            AppSettings.SystemUsesLightTheme = () => systemIsLight;
+            Assert.Equal(expected, new AppSettings { Theme = theme }.IsLightTheme);
+            Assert.True(new AppSettings().FollowsSystemTheme);
+        }
+        finally
+        {
+            AppSettings.SystemUsesLightTheme = previous;
+        }
+    }
 }

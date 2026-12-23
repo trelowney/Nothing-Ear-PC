@@ -107,6 +107,20 @@ internal static class AppThemeService
         }
     }
 
+    /// <summary>The app color mode chosen in Windows Settings.</summary>
+    public static bool WindowsUsesLightApps()
+    {
+        try
+        {
+            return Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", null) is int and not 0;
+        }
+        catch (Exception ex) when (ex is IOException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
     public static string GetAppVersion()
     {
         Version? ver = typeof(AppThemeService).Assembly.GetName().Version;

@@ -112,10 +112,6 @@ body > * {
     opacity: 0.88;
 }
 
-#mr1124_credit_line .credit-heart {
-    color: #d71921;
-}
-
 /* Fluid loading overlay */
 #device_loading_overlay {
     background: var(--ear-bg) !important;

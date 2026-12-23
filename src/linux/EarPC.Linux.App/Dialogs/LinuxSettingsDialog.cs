@@ -277,7 +277,7 @@ internal sealed class LinuxSettingsDialog
 
         // Footer Save / Cancel
         var footer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
-        var credit = LinuxGtkInterop.gtk_label_new($"Developed with ♥ by MR-1124 · v{ver}");
+        var credit = LinuxGtkInterop.gtk_label_new($"trelowney edition · based on the app by MR-1124 · v{ver}");
         AddCssClass(credit, "ear-picker-detail");
         LinuxGtkInterop.gtk_box_pack_start(footer, credit, false, false, 0);
         var spacer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 0);

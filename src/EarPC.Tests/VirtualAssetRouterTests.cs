@@ -57,7 +57,7 @@ public sealed class VirtualAssetRouterTests
         Assert.Contains("earDesktopAutoConnect", html, StringComparison.Ordinal);
         Assert.Contains("findModelByDeviceName", html, StringComparison.Ordinal);
         Assert.Contains("findRememberedDeviceModel", html, StringComparison.Ordinal);
-        Assert.Contains("https://github.com/MR-1124/Nothing-Ear-PC/issues", html, StringComparison.Ordinal);
+        Assert.Contains("https://github.com/trelowney/Nothing-Ear-PC/issues", html, StringComparison.Ordinal);
         Assert.Contains("https://buymeacoffee.com/mr1124", html, StringComparison.Ordinal);
         Assert.DoesNotContain("ear-web", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("discord.gg", html, StringComparison.OrdinalIgnoreCase);

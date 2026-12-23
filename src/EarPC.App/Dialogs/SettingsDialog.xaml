@@ -90,12 +90,17 @@
                                         Background="{DynamicResource ThemeInputBgBrush}"
                                         BorderBrush="{DynamicResource ThemeBorderBrush}"
                                         BorderThickness="1"
-                                        Width="144"
+                                        Width="212"
                                         Height="34"
                                         UseLayoutRounding="True"
                                         CornerRadius="17"
                                         Padding="3">
-                                    <UniformGrid Rows="1" Columns="2">
+                                    <UniformGrid Rows="1" Columns="3">
+                                        <RadioButton x:Name="SystemModeRadio"
+                                                     Style="{StaticResource SegmentedRadioStyle}"
+                                                     Content="System"
+                                                     GroupName="AppThemeGroup"
+                                                     Checked="ThemeRadio_Checked" />
                                         <RadioButton x:Name="DarkModeRadio"
                                                      Style="{StaticResource SegmentedRadioStyle}"
                                                      Content="Dark"
@@ -289,10 +294,9 @@
             <!-- Save Footer -->
             <Grid Grid.Row="2">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <TextBlock Text="Developed with " FontSize="11.5" Foreground="{DynamicResource ThemeTextMutedBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="&#x2665;" FontSize="11.5" Foreground="#D71921" VerticalAlignment="Center" />
-                    <TextBlock Text=" by " FontSize="11.5" Foreground="{DynamicResource ThemeTextMutedBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="MR-1124" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextPrimaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock FontSize="11.5" VerticalAlignment="Center"><Hyperlink Click="ProjectPage_Click" TextDecorations="None" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextPrimaryBrush}" ToolTip="Open the trelowney edition on GitHub">trelowney edition<Run Text=" &#x2197;" Foreground="#D71921" /></Hyperlink></TextBlock>
+                    <TextBlock Text=" · " FontSize="11.5" Foreground="{DynamicResource ThemeTextMutedBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="based on the app by MR-1124" FontSize="11.5" Foreground="{DynamicResource ThemeTextMutedBrush}" VerticalAlignment="Center" />
                     <TextBlock x:Name="FooterVersionText" Text=" · v2.0.0" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource ThemeTextMutedBrush}" VerticalAlignment="Center" />
                 </StackPanel>
 
