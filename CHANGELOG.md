@@ -18,6 +18,7 @@ Nobody has tried the Linux and macOS apps with real headphones yet. They were te
 ### Fixed
 - A program profile stayed on after its program was closed, if only this app or an empty desktop was left.
 - On Linux, quick changes could reach the headphones or the tray panel in the wrong order.
+- On Linux, a command sent at the moment the app was starting could leave the app deaf to all later commands.
 - On Linux, the selected theme and the save button in Settings were not readable.
 - The Linux packages linked to the original project instead of this one.
 

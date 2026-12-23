@@ -73,6 +73,41 @@ public sealed class DesktopQoLPhase3Tests
     }
 
     [Fact]
+    public async Task InstanceThatEndsLeavesTheFilesOfTheNextOneAlone()
+    {
+        var shortTempRoot = Path.Combine(Path.GetTempPath(), "ear" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(shortTempRoot);
+        try
+        {
+            for (var round = 0; round < 200; round++)
+            {
+                var ending = LinuxSingleInstanceManager.Acquire(shortTempRoot, "test");
+                Assert.True(ending.IsPrimary);
+                var starting = Task.Run(() =>
+                {
+                    while (true)
+                    {
+                        var next = LinuxSingleInstanceManager.Acquire(shortTempRoot, "test");
+                        if (next.IsPrimary)
+                        {
+                            return next;
+                        }
+                        next.Dispose();
+                    }
+                });
+                ending.Dispose();
+
+                using var running = await starting.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.True(File.Exists(Path.Combine(shortTempRoot, "NothingEarPC", "test.sock")), $"round {round}");
+            }
+        }
+        finally
+        {
+            Directory.Delete(shortTempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public void SingleInstanceDetectsDeletedStaleOrMismatchedBackgroundBuildsForReplacement()
     {
         Assert.False(LinuxSingleInstanceManager.ShouldReplaceRunningInstance(1234, 1234, null, "1.1.3|p", null));

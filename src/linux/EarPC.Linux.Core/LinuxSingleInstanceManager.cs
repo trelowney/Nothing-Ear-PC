@@ -20,7 +20,6 @@ public sealed class LinuxSingleInstanceManager : IDisposable
     private readonly Socket? _serverSocket;
     private readonly CancellationTokenSource? _serverCts;
     private readonly string _socketPath;
-    private readonly string _lockPath;
     private readonly string _metaPath;
     private bool _disposed;
 
@@ -31,7 +30,6 @@ public sealed class LinuxSingleInstanceManager : IDisposable
 
     private LinuxSingleInstanceManager(
         bool isPrimary,
-        string lockPath,
         string metaPath,
         string socketPath,
         FileStream? lockStream,
@@ -39,7 +37,6 @@ public sealed class LinuxSingleInstanceManager : IDisposable
         CancellationTokenSource? serverCts)
     {
         IsPrimary = isPrimary;
-        _lockPath = lockPath;
         _metaPath = metaPath;
         _socketPath = socketPath;
         _lockStream = lockStream;
@@ -80,7 +77,7 @@ public sealed class LinuxSingleInstanceManager : IDisposable
 
         if (lockStream is null)
         {
-            return new LinuxSingleInstanceManager(false, lockPath, metaPath, socketPath, null, null, null);
+            return new LinuxSingleInstanceManager(false, metaPath, socketPath, null, null, null);
         }
 
         try
@@ -97,7 +94,7 @@ public sealed class LinuxSingleInstanceManager : IDisposable
             serverSocket.Listen(8);
 
             var cts = new CancellationTokenSource();
-            return new LinuxSingleInstanceManager(true, lockPath, metaPath, socketPath, lockStream, serverSocket, cts);
+            return new LinuxSingleInstanceManager(true, metaPath, socketPath, lockStream, serverSocket, cts);
         }
         catch
         {
@@ -437,31 +434,22 @@ public sealed class LinuxSingleInstanceManager : IDisposable
         }
 
         _serverCts?.Dispose();
-        _lockStream?.Dispose();
 
         if (IsPrimary)
         {
+            // Another instance may start the moment the lock is free, so its files must not be touched after that.
+            // The lock file itself stays: deleting it would let two instances lock two different files.
             try
             {
-                if (File.Exists(_socketPath))
-                {
-                    File.Delete(_socketPath);
-                }
-
-                if (File.Exists(_metaPath))
-                {
-                    File.Delete(_metaPath);
-                }
-
-                if (File.Exists(_lockPath))
-                {
-                    File.Delete(_lockPath);
-                }
+                File.Delete(_socketPath);
+                File.Delete(_metaPath);
             }
             catch
             {
                 // Ignore cleanup failure.
             }
         }
+
+        _lockStream?.Dispose();
     }
 }
