@@ -99,7 +99,8 @@ sleep 1
 start
 expect "remembered headphones connect by themselves" .state.isConnected true
 expect "noise cancellation is read" .state.anc.mode on
-expect_geometry "window opens where it was" 150 80 1000 700
+# GTK counts the size without the header bar.
+expect_geometry "window opens where it was" 150 80 1000 764
 sleep 4
 shot main
 
