@@ -20,7 +20,12 @@ Modified version of MR-1124/Nothing-Ear-PC v2.0.0. The additions are in the Wind
 - Automatic updates of the installed and portable Windows app, after asking.
 - `--anc adaptive` command.
 
+### Fixed
+- The tray panel showed noise control as off, because reading the headphones slowed down while the window was hidden.
+- The log file contained full Bluetooth addresses in some lines.
+
 ### Changed
+- English is the default on every system. Other languages are chosen in Settings.
 - Portable copies no longer start at login by default.
 - The update check uses this fork's releases and reports no update when none exist.
 

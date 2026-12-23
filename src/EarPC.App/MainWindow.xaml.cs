@@ -249,7 +249,13 @@ public partial class MainWindow : Window
 
     private async Task InitializeWebViewAsync()
     {
-        var creationOptions = new CoreWebView2EnvironmentOptions();
+        // The page keeps talking to the headphones while the window sits in the tray. Without this, its timers
+        // slow down to one per second or even per minute there and the tray panel shows old values.
+        var creationOptions = new CoreWebView2EnvironmentOptions
+        {
+            AdditionalBrowserArguments = "--disable-background-timer-throttling --disable-renderer-backgrounding " +
+                                         "--disable-backgrounding-occluded-windows --disable-features=IntensiveWakeUpThrottling"
+        };
         var env = await CoreWebView2Environment.CreateAsync(
             browserExecutableFolder: null,
             userDataFolder: _environment.WebView2UserDataDirectory,

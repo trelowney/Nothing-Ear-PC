@@ -3,12 +3,12 @@ using System.Globalization;
 namespace EarPC.Bluetooth;
 
 /// <summary>
-/// Lightweight key-based localization catalog with automatic OS UI language detection
-/// and English fallback for notifications, tray menus, and update status copy.
+/// Lightweight key-based localization catalog, English unless another language is chosen,
+/// with English fallback for notifications, tray menus, and update status copy.
 /// </summary>
 public static class LocalizationService
 {
-    public static readonly string[] SupportedLanguages = ["auto", "en", "cs", "es", "fr", "de"];
+    public static readonly string[] SupportedLanguages = ["en", "cs", "es", "fr", "de"];
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog =
         new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
@@ -88,14 +88,13 @@ public static class LocalizationService
     public static string ResolveLanguage(string? setting)
     {
         if (!string.IsNullOrWhiteSpace(setting) &&
-            !string.Equals(setting, "auto", StringComparison.OrdinalIgnoreCase) &&
             Catalog.ContainsKey(setting.Trim()))
         {
             return setting.Trim().ToLowerInvariant();
         }
 
-        var uiLang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        return Catalog.ContainsKey(uiLang) ? uiLang.ToLowerInvariant() : "en";
+        // English regardless of the Windows language, also for the "auto" value saved by older versions.
+        return "en";
     }
 
     public static string Get(string key, string? languageSetting = null, params object[] args)

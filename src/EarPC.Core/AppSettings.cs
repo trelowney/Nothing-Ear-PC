@@ -23,7 +23,7 @@ public sealed class AppSettings
     public bool LowBatteryAlertsEnabled { get; set; } = true;
     public int LowBatteryThreshold { get; set; } = 20;
     public bool GlobalHotkeysEnabled { get; set; } = false;
-    public string Language { get; set; } = "auto";
+    public string Language { get; set; } = "en";
     public string Theme { get; set; } = "dark";
     public string? LastDeviceName { get; set; }
     public string? LastDeviceAddress { get; set; }

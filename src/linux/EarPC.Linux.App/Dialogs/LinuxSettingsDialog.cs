@@ -182,7 +182,7 @@ internal sealed class LinuxSettingsDialog
         }
         var activeLang = LocalizationService.SupportedLanguages.Contains(_settings.Language, StringComparer.OrdinalIgnoreCase)
             ? _settings.Language.ToLowerInvariant()
-            : "auto";
+            : "en";
         LinuxGtkInterop.gtk_combo_box_set_active_id(_languageCombo, activeLang);
         LinuxGtkInterop.gtk_box_pack_start(langRow, _languageCombo, true, true, 0);
         LinuxGtkInterop.gtk_box_pack_start(langRow, CreateButton("Check Updates", () => _ = CheckUpdatesAsync()), false, false, 0);

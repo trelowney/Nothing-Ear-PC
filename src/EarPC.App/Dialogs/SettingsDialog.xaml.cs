@@ -57,10 +57,11 @@ public partial class SettingsDialog : Window
         LowBatteryAlertsCheck.Content = T("Notify on low battery (≤ {0}%)", _settings.LowBatteryThreshold);
         GlobalHotkeysCheck.IsChecked = _settings.GlobalHotkeysEnabled;
         PersonalSoundGuardCheck.IsChecked = _settings.PersonalSoundGuardEnabled;
-        LanguageComboBox.ItemsSource = LocalizationService.SupportedLanguages;
-        LanguageComboBox.SelectedItem = LocalizationService.SupportedLanguages.Contains(_settings.Language, StringComparer.OrdinalIgnoreCase)
-            ? _settings.Language.ToLowerInvariant()
-            : "auto";
+        LanguageComboBox.ItemsSource = LocalizationService.SupportedLanguages
+            .Select(code => System.Globalization.CultureInfo.GetCultureInfo(code).NativeName)
+            .Select(name => char.ToUpper(name[0]) + name[1..]).ToList();
+        LanguageComboBox.SelectedIndex = Array.IndexOf(LocalizationService.SupportedLanguages, LocalizationService.ResolveLanguage(_settings.Language));
+        LanguageComboBox.SelectionChanged += (_, _) => UpdateStatusText.Text = T("The new language is used after the app restarts.");
         DarkModeRadio.IsChecked = !_settings.IsLightTheme;
         LightModeRadio.IsChecked = _settings.IsLightTheme;
         LanguageComboBox.ToolTip = T("The new language is used after the app restarts.");
@@ -246,7 +247,7 @@ public partial class SettingsDialog : Window
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
-        string lang = LanguageComboBox.SelectedItem as string ?? _settings.Language;
+        string lang = _settings.Language;
         UpdateStatusText.Text = LocalizationService.Get("update_checking", lang);
 
         var result = await UpdateChecker.CheckForUpdateAsync(AppThemeService.GetAppVersion(), portable: _environment.IsPortable);
@@ -293,7 +294,7 @@ public partial class SettingsDialog : Window
         _settings.LowBatteryAlertsEnabled = LowBatteryAlertsCheck.IsChecked == true;
         _settings.GlobalHotkeysEnabled = GlobalHotkeysCheck.IsChecked == true;
         _settings.PersonalSoundGuardEnabled = PersonalSoundGuardCheck.IsChecked == true;
-        _settings.Language = LanguageComboBox.SelectedItem as string ?? "auto";
+        _settings.Language = LocalizationService.SupportedLanguages[LanguageComboBox.SelectedIndex];
         _settings.Theme = LightModeRadio.IsChecked == true ? "light" : "dark";
         AppSettingsStore.Save(_environment, _settings);
         WindowsStartupService.Sync(_settings.StartWithWindows, Environment.ProcessPath, _environment.IsPortable);

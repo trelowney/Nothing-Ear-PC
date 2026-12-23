@@ -153,7 +153,7 @@ public sealed partial class ProtocolDiagnosticsLog
             m => $"XX:XX:XX:XX:{m.Value[^5..]}");
     }
 
-    [GeneratedRegex(@"\b(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}\b")]
+    [GeneratedRegex(@"\b(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")]
     private static partial Regex MacColonRegex();
 
     [GeneratedRegex(@"\b[0-9A-Fa-f]{12}(?=_)", RegexOptions.CultureInvariant)]

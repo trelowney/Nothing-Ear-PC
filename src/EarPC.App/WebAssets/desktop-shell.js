@@ -38,6 +38,30 @@
         return typeof SPPsocket !== "undefined" && SPPsocket !== null;
     }
 
+    // Asks again when the noise control reply got lost, and holds the state back for a moment meanwhile.
+    const ANC_RETRY_MS = 1500;
+    const ANC_MAX_RETRIES = 4;
+    let ancRetries = 0;
+    let ancAskedAt = 0;
+    function isAncReadingPending() {
+        if (typeof lastAncMode === "undefined" || lastAncMode || typeof sendANCread !== "function" ||
+            typeof ancSupported !== "function" || !ancSupported()) {
+            return false;
+        }
+        const now = Date.now();
+        if (ancAskedAt === 0) {
+            ancAskedAt = now;
+        } else if (now - ancAskedAt >= ANC_RETRY_MS) {
+            if (ancRetries >= ANC_MAX_RETRIES) {
+                return false;
+            }
+            ancRetries++;
+            ancAskedAt = now;
+            sendANCread();
+        }
+        return true;
+    }
+
     function parsePercent(text) {
         if (!text || /DISCONNECTED/i.test(text)) {
             return null;
@@ -68,8 +92,9 @@
         const hasAdaptive = typeof ancHasAdaptiveStrength === "function" ? !!ancHasAdaptiveStrength() : true;
 
         let mode = "off";
-        if (typeof lastAncMode !== "undefined" && lastAncMode) {
-            mode = lastAncMode;
+        if (typeof lastAncMode !== "undefined") {
+            // Never present a value the headphones have not reported yet as "off".
+            mode = lastAncMode || "unknown";
         } else if (typeof ANC_type !== "undefined") {
             mode = ANC_type === 0 ? "on" : ANC_type === 2 ? "transparency" : "off";
         }
@@ -233,7 +258,7 @@
     function collectFlyoutState() {
         const prodEl = document.getElementById("prod_name");
         const isDevicePage = !!prodEl;
-        const ready = isDeviceSessionReady();
+        const ready = isDeviceSessionReady() && !isAncReadingPending();
 
         if (!isDevicePage || !ready) {
             return {
@@ -1239,8 +1264,11 @@
         }
 
         // Catch pure JS-variable updates (like ANC/Bass/Spatial/DualConnect) promptly
+        // The tray panel and program profiles need them while the window is hidden too, only less often.
+        let lastTick = 0;
         setInterval(() => {
-            if (!document.hidden) {
+            if (!document.hidden || Date.now() - lastTick >= 1500) {
+                lastTick = Date.now();
                 emitLiveStatus();
             }
         }, 400);

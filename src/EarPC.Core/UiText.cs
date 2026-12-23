@@ -11,11 +11,11 @@ public static class UiText
     private static readonly IReadOnlyDictionary<string, string> Empty = new Dictionary<string, string>();
 
     public static IReadOnlyDictionary<string, string> Strings { get; private set; } = Empty;
-    public static string LanguageSetting { get; private set; } = "auto";
+    public static string LanguageSetting { get; private set; } = "en";
 
     public static void Initialize(string? languageSetting)
     {
-        LanguageSetting = languageSetting ?? "auto";
+        LanguageSetting = languageSetting ?? "en";
         Strings = Load(LocalizationService.ResolveLanguage(LanguageSetting));
     }
 
