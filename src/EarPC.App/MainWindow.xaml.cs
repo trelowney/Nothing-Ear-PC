@@ -531,7 +531,7 @@ public partial class MainWindow : Window
                 case "mockBtVerified":
                     if (_mockBtTestMode)
                     {
-                        await HandleMockBtVerifiedAsync(doc.RootElement);
+                        await HandleMockBtVerifiedAsync(doc.RootElement.Clone());
                     }
                     break;
             }
@@ -746,6 +746,11 @@ public partial class MainWindow : Window
             return;
         }
         _mockBtPhaseVerified = true;
+        // The page reports its state to the tray panel a moment later, which takes longer on a slow machine.
+        for (int i = 0; i < 30 && _latestFlyoutState is not { IsConnected: true, Anc: { Mode: "on", Strength: "high" }, Battery.Right: 90 }; i++)
+        {
+            await Task.Delay(100);
+        }
 
         string fw = payload.TryGetProperty("firmware", out var fwEl) ? fwEl.GetString() ?? "" : "";
         string batL = payload.TryGetProperty("batteryLeft", out var blEl) ? blEl.GetString() ?? "" : "";

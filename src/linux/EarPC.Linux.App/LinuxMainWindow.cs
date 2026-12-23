@@ -813,7 +813,7 @@ internal sealed class LinuxMainWindow
                 case "mockBtVerified":
                     if (_mockBtTestMode)
                     {
-                        HandleMockBtVerified(doc.RootElement);
+                        HandleMockBtVerified(doc.RootElement.Clone());
                     }
                     break;
                 case "setTheme":
@@ -1221,10 +1221,30 @@ internal sealed class LinuxMainWindow
         }
     }
 
-    private void HandleMockBtVerified(JsonElement payload)
+    private bool HasExpectedMockFlyoutState() =>
+        _latestFlyoutState.IsConnected &&
+        _latestFlyoutState.Battery.Left == 85 &&
+        _latestFlyoutState.Battery.Right == 90 &&
+        _latestFlyoutState.Equalizer.Supported &&
+        _latestFlyoutState.Equalizer.Modes.Count >= 4 &&
+        _latestFlyoutState.Anc.Supported &&
+        _latestFlyoutState.Anc.Mode == "on" &&
+        _latestFlyoutState.Anc.Strength == "high";
+
+    private void HandleMockBtVerified(JsonElement payload, int flyoutChecksLeft = 30)
     {
         if (_mockBtPhaseVerified)
         {
+            return;
+        }
+        if (!HasExpectedMockFlyoutState() && flyoutChecksLeft > 0)
+        {
+            // The page reports its state to the tray panel a moment later, which takes longer on a slow machine.
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(100).ConfigureAwait(false);
+                MarshalToGtk(() => HandleMockBtVerified(payload, flyoutChecksLeft - 1));
+            });
             return;
         }
         _mockBtPhaseVerified = true;
@@ -1257,14 +1277,7 @@ internal sealed class LinuxMainWindow
                         stage1Height.Contains("0.75rem", StringComparison.OrdinalIgnoreCase);
         var hasCleanCarousel = op1 > 0.9 && op2 > 0.9 && op3 > 0.9;
         var hasThemeAndCredit = themeVal == "light" && hasCredit;
-        var hasFlyoutState = _latestFlyoutState.IsConnected &&
-                             _latestFlyoutState.Battery.Left == 85 &&
-                             _latestFlyoutState.Battery.Right == 90 &&
-                             _latestFlyoutState.Equalizer.Supported &&
-                             _latestFlyoutState.Equalizer.Modes.Count >= 4 &&
-                             _latestFlyoutState.Anc.Supported &&
-                             _latestFlyoutState.Anc.Mode == "on" &&
-                             _latestFlyoutState.Anc.Strength == "high";
+        var hasFlyoutState = HasExpectedMockFlyoutState();
 
         Console.WriteLine(
             $"[EarPC Linux MockBT] prod='{prodName}' fw={fw} batL='{batL}' batR='{batR}' eq={hasEqSet} anc={hasAncSet} ancHigh={hasAncHighSet} ancDom={hasAncDom}(ml='{ancSelectorMl}',fill='{ancOnFill}',prio='{ancOnPriority}',dot='{stage1Height}') carousel=({op1:F2},{op2:F2},{op3:F2}) page={carouselPage} inline=({inlineOp1},{inlineOp3}) theme={themeVal} credit={hasCredit} flyout={hasFlyoutState}");
@@ -1272,7 +1285,7 @@ internal sealed class LinuxMainWindow
         if (fw != "1.0.1.54" || !batL.Contains("85", StringComparison.Ordinal) || !batR.Contains("90", StringComparison.Ordinal) ||
             !hasEqSet || !hasAncSet || !hasAncHighSet || !hasAncDom || !hasCleanCarousel || !hasThemeAndCredit || !hasFlyoutState)
         {
-            Console.Error.WriteLine("[EarPC Linux MockBT] Verification assertion failed.");
+            Console.Error.WriteLine($"[EarPC Linux MockBT] Verification assertion failed. Tray panel state: {JsonSerializer.Serialize(_latestFlyoutState)}");
             _exitCode = 1;
             LinuxGtkInterop.gtk_main_quit();
             return;
