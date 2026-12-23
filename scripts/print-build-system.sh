@@ -24,10 +24,14 @@ case "$(uname -s)" in
     runs="Windows 10 2004 or later, x64" ;;
 esac
 
+# The disk that holds the build.
+disk="$(df -Pk . | awk 'NR == 2 {printf "%.0f GB, %.0f GB free", $2 / 1048576, $4 / 1048576}')"
+
 report="Compiled on: ${system}
 Computer: ${model}, ${RUNNER_ARCH:-$(uname -m)}
 Processor: ${cpu:-unknown}, ${cores} threads
 Memory: ${memory} GB
+Disk: ${disk}
 Image: ${ImageOS:-local} ${ImageVersion:-}
 .NET SDK: $(dotnet --version)
 App: $(sed -n 's:.*<AppVersion>\(.*\)</AppVersion>.*:\1:p' Directory.Build.props | head -n 1), commit $(git rev-parse --short HEAD)${1:+, for $1}
