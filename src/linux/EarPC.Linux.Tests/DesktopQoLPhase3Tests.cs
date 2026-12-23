@@ -100,6 +100,9 @@ public sealed class DesktopQoLPhase3Tests
                 using var running = await starting.WaitAsync(TimeSpan.FromSeconds(10));
                 Assert.True(File.Exists(Path.Combine(shortTempRoot, "NothingEarPC", "test.sock")), $"round {round}");
             }
+
+            // A deleted lock file would let two instances lock two different files.
+            Assert.True(File.Exists(Path.Combine(shortTempRoot, "NothingEarPC", "test.lock")));
         }
         finally
         {
