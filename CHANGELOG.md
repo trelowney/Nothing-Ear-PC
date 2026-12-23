@@ -11,7 +11,7 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 Nobody has tried the Linux and macOS apps with real headphones yet. They were tested automatically with simulated ones.
 
 ### Added
-- macOS app for Apple silicon and Intel, as a DMG and a portable ZIP.
+- macOS app for Apple silicon and Intel, macOS 12 Monterey or later, as a DMG and a portable ZIP.
 - The Linux app has program profiles, saved EQ profiles, custom shortcuts, the personal sound guard, the Czech interface, window memory, the system theme and the update notice.
 - `--run <action>` performs any shortcut action from the command line, and `--open profiles` or `--open settings` opens that window.
 

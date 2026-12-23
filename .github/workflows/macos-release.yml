@@ -24,10 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             arch: arm64
           # GitHub rarely has a free Intel Mac, so the Intel app is built and tested through Rosetta.
-          - os: macos-15
+          - os: macos-26
             arch: x64
     runs-on: ${{ matrix.os }}
     steps:

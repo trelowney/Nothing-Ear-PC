@@ -67,7 +67,7 @@ The files are not code-signed, so Windows may warn about an unknown publisher. Y
 | Noise control, bass and low latency inside program profiles, more than one pair of headphones | Simulated only |
 | SBC and AAC readout | Not tested |
 | Linux app: connecting, noise control, program profiles, shortcuts, window memory | Automated tests on Ubuntu 24.04 and 26.04 desktops under X11, with simulated headphones. **Not tried with real headphones**, on Wayland or on other distributions. |
-| macOS app: the same areas | Automated tests on macOS 15 on Apple silicon, the Intel version through Rosetta, with simulated headphones. **Not tried with real headphones.** |
+| macOS app: the same areas | Automated tests on macOS 26 on Apple silicon, the Intel version through Rosetta, with simulated headphones. **Not tried with real headphones, nor on macOS 12 to 14.** |
 
 ## Get the app
 
@@ -81,7 +81,7 @@ The files are not code-signed, so Windows may warn about an unknown publisher. Y
 | x64 | [Debian / Ubuntu](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-amd64.deb) · [RPM](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-x86_64.rpm) · [AppImage](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-x86_64.AppImage) · [tar.gz](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-linux-x64.tar.gz) |
 | ARM64 | [Debian / Ubuntu](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-arm64.deb) · [RPM](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-aarch64.rpm) · [AppImage](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-aarch64.AppImage) · [tar.gz](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-linux-arm64.tar.gz) |
 
-| **macOS** 14 or later | Package |
+| **macOS** 12 Monterey or later | Package |
 | --- | --- |
 | Apple silicon (M1 and newer) | [DMG](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-macos-arm64.dmg) · [Portable ZIP](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-macos-arm64.zip) |
 | Intel | [DMG](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-macos-x64.dmg) · [Portable ZIP](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-macos-x64.zip) |
@@ -92,7 +92,7 @@ The Windows installer replaces the original Nothing Ear (PC) if you have it inst
 
 **Linux** requires BlueZ 5, GTK 3, WebKitGTK 4.1 or 4.0, ICU and xdg-utils. On GNOME, enable an AppIndicator extension for tray support or use the **Panel** button in the window.
 
-**macOS** blocks the app at first, because it is not signed with a paid Apple certificate. If you trust it, open it once, then choose **System Settings → Privacy & Security → Open Anyway**. Or drag the app to Applications and run:
+**macOS** blocks the app at first, because it is not signed with a paid Apple certificate. If you trust it, open it once, then choose **System Settings → Privacy & Security → Open Anyway** (on macOS 12, **System Preferences → Security & Privacy**). Or drag the app to Applications and run:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/NothingEarPC.app

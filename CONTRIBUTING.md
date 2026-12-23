@@ -7,7 +7,7 @@ Thank you for helping improve **Nothing Ear (PC)**!
 - [.NET 10 SDK](https://dotnet.microsoft.com/) (with the Windows Desktop workload when building the Windows host)
 - `git` in `PATH` (builds automatically fetch the pinned [`radiance-project/ear-web`](https://github.com/radiance-project/ear-web) commit into `ear-web/` if absent)
 - On Linux: GTK 3, WebKitGTK 4.1, BlueZ 5, `libicu`, and `xdg-utils`
-- On macOS: macOS 14 or later and the Xcode command line tools
+- On macOS: macOS 14 or later (the built app runs on macOS 12) and the Xcode command line tools
 
 ## Versioning
 

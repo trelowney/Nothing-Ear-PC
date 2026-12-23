@@ -17,6 +17,15 @@ dotnet publish src/mac/EarPC.Mac.App/EarPC.Mac.App.csproj -c Release -r "${RID}"
   -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -o "${STAGE}/publish"
 cp "${STAGE}/publish/NothingEarPC" "${APP}/Contents/MacOS/NothingEarPC"
 chmod 0755 "${APP}/Contents/MacOS/NothingEarPC"
+# Everything in the app must run on the oldest macOS that Info.plist promises.
+OLDEST="$(sed -n 's:.*LSMinimumSystemVersion</key><string>\(.*\)</string>.*:\1:p' packaging/macos/Info.plist)"
+for file in "${STAGE}"/publish/NothingEarPC "${STAGE}"/publish/*.dylib; do
+  [[ -f "${file}" ]] || continue
+  needs="$(otool -l "${file}" | awk '/LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX/ {found=1} found && !needs && ($1 == "minos" || $1 == "version") {needs = $2} END {print needs}')"
+  echo "$(basename "${file}") needs macOS ${needs}"
+  [[ -n "${needs}" && "$(printf '%s\n' "${needs}" "${OLDEST}" | sort -V | tail -n 1)" == "${OLDEST}" ]] ||
+    { echo "$(basename "${file}") does not run on macOS ${OLDEST}" >&2; exit 1; }
+done
 sed "s/\${VERSION}/${VERSION}/g" packaging/macos/Info.plist > "${APP}/Contents/Info.plist"
 plutil -lint "${APP}/Contents/Info.plist"
 cp LICENSE "${APP}/Contents/Resources/LICENSE"
