@@ -79,7 +79,7 @@ internal sealed class LinuxSettingsDialog
     {
         var ver = LinuxDesktopBridgeHelpers.GetAppVersion();
         _dialog = LinuxGtkInterop.gtk_window_new(LinuxGtkInterop.GtkWindowToplevel);
-        LinuxGtkInterop.gtk_window_set_title(_dialog, $"Nothing Ear (PC) v{ver} — Settings & Diagnostics");
+        LinuxGtkInterop.gtk_window_set_title(_dialog, $"Nothing Ear (PC) v{ver} — {T("Settings")}");
         LinuxGtkInterop.gtk_window_set_default_size(_dialog, 920, 620);
         LinuxGtkInterop.gtk_window_set_resizable(_dialog, true);
 

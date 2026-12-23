@@ -61,7 +61,7 @@ jobs:
             xdotool \
             xterm \
             x11-apps \
-            imagemagick \
+            scrot \
             jq \
             dbus-x11 \
             libegl1 \

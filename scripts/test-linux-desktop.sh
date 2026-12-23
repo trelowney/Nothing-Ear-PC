@@ -32,8 +32,9 @@ cat > "${SETTINGS}" <<'JSON'
 }
 JSON
 
-shot() { import -window root "${SHOTS}/$1.png"; }
+shot() { scrot --overwrite "${SHOTS}/$1.png"; }
 fail() {
+  trap - ERR
   echo "FAILED: $1"
   shot failure || true
   "${APP}" --status --portable || true
@@ -51,7 +52,19 @@ expect() { # description, jq filter, value
   done
   fail "$1 (wanted $3, got $(status "$2"))"
 }
-main_window() { xdotool search --onlyvisible --name '^Nothing Ear \(PC\)$' | head -n 1; }
+# The largest visible window of the app; GTK also keeps small helper windows.
+main_window() {
+  local id best=0 area=0 WINDOW X Y WIDTH=0 HEIGHT=0 SCREEN
+  for id in $(xdotool search --onlyvisible --pid "${APP_PID}" 2>/dev/null || true); do
+    eval "$(xdotool getwindowgeometry --shell "${id}" 2>/dev/null)"
+    if [[ $((WIDTH * HEIGHT)) -gt ${area} ]]; then area=$((WIDTH * HEIGHT)); best="${id}"; fi
+  done
+  echo "${best}"
+}
+geometry() { # sets X, Y, WIDTH and HEIGHT
+  X=-9999 Y=-9999 WIDTH=0 HEIGHT=0
+  eval "$(xdotool getwindowgeometry --shell "$(main_window)" 2>/dev/null)"
+}
 start() {
   "${APP}" --portable --mock >"${WORK}/app.log" 2>&1 &
   APP_PID=$!
@@ -68,7 +81,7 @@ quit() {
 near() { local d=$(($1 - $2)); [[ ${d#-} -le 40 ]]; }
 expect_geometry() { # description, x, y, width, height
   for _ in $(seq 1 20); do
-    eval "$(xdotool getwindowgeometry --shell "$(main_window)")"
+    geometry
     if near "$X" "$2" && near "$Y" "$3" && near "$WIDTH" "$4" && near "$HEIGHT" "$5"; then
       echo "ok: $1"
       return
@@ -77,6 +90,8 @@ expect_geometry() { # description, x, y, width, height
   done
   fail "$1 (got ${X},${Y} ${WIDTH}x${HEIGHT})"
 }
+
+trap 'fail "line ${LINENO}: ${BASH_COMMAND}"' ERR
 
 openbox >/dev/null 2>&1 &
 sleep 1
@@ -131,7 +146,7 @@ sleep 1
 xdotool windowsize --sync "$(main_window)" 900 640
 xdotool windowmove --sync "$(main_window)" 260 170
 sleep 1
-eval "$(xdotool getwindowgeometry --shell "$(main_window)")"
+geometry
 quit
 jq -e '.MainWindowBounds.Width >= 860 and .MainWindowBounds.Width <= 940' "${SETTINGS}" >/dev/null || fail "size was not saved"
 
@@ -144,7 +159,7 @@ quit
 jq '.MainWindowBounds.Left = 5000 | .Theme = "light"' "${SETTINGS}" > "${SETTINGS}.new" && mv "${SETTINGS}.new" "${SETTINGS}"
 start
 expect "starts without the other monitor" .state.isConnected true
-eval "$(xdotool getwindowgeometry --shell "$(main_window)")"
+geometry
 [[ "$X" -ge 0 && "$X" -lt 900 ]] || fail "window is off screen at $X"
 sleep 4
 shot light
