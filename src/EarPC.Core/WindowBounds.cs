@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace EarPC.Bluetooth;
 
 /// <summary>Position and size of the main window in physical screen pixels.</summary>
@@ -6,7 +8,9 @@ public sealed record WindowBounds(int Left, int Top, int Width, int Height, bool
     private const int TitleBarHeight = 44;
     private const int MinVisibleWidth = 120;
 
+    [JsonIgnore]
     public int Right => Left + Width;
+    [JsonIgnore]
     public int Bottom => Top + Height;
 
     /// <summary>

@@ -12,16 +12,20 @@ internal sealed class WindowPlacementService
     private const uint NoZOrderNoActivate = 0x0004 | 0x0010;
 
     private readonly Window _window;
+    private readonly WindowBounds? _saved;
     private WindowBounds? _last;
+    private bool _restorePending;
 
     public WindowPlacementService(Window window, WindowBounds? saved)
     {
         _window = window;
-        _last = saved is { Width: > 0, Height: > 0 } ? saved : null;
+        _saved = saved is { Width: > 0, Height: > 0 } ? saved : null;
+        _last = _saved;
         if (_last is not null)
         {
             window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.SourceInitialized += (_, _) => Restore();
+            // WPF applies its own size after creating the native window, so set ours once that is done.
+            window.Loaded += (_, _) => Restore();
         }
         window.LocationChanged += (_, _) => Track();
         window.SizeChanged += (_, _) => Track();
@@ -34,6 +38,11 @@ internal sealed class WindowPlacementService
     /// <summary>Moves the window to the primary monitor when the one it was on is gone.</summary>
     public void EnsureOnScreen()
     {
+        if (_restorePending)
+        {
+            Restore();
+            return;
+        }
         if (_last is not { } last || Fit(last) == last)
         {
             return;
@@ -46,11 +55,19 @@ internal sealed class WindowPlacementService
 
     private void Restore()
     {
-        WindowBounds target = Fit(_last!);
+        // Take the target first: moving the window already updates the tracked bounds.
+        WindowBounds target = Fit(_saved!);
+        if (_window.WindowState == WindowState.Minimized)
+        {
+            // Started in the tray; the first opening from there restores it.
+            _restorePending = true;
+            return;
+        }
+        _restorePending = false;
         Move(target);
         // Moving to a monitor with another scale makes Windows resize the window, so set the size again there.
         Move(target);
-        if (target.Maximized && _window.WindowState == WindowState.Normal)
+        if (target.Maximized)
         {
             _window.WindowState = WindowState.Maximized;
         }
@@ -58,11 +75,12 @@ internal sealed class WindowPlacementService
 
     private void Track()
     {
-        if (!_window.IsVisible || _window.WindowState == WindowState.Minimized)
+        // Ask Windows, because WPF updates WindowState only after the size already changed.
+        if (!_window.IsLoaded || !_window.IsVisible || _restorePending || IsIconic(Handle))
         {
             return;
         }
-        if (_window.WindowState == WindowState.Maximized)
+        if (IsZoomed(Handle))
         {
             // Restoring opens it maximized on the monitor where it is now, so follow it there.
             if (_last is { } last && GetWindowRect(Handle, out Rect max))
@@ -101,6 +119,14 @@ internal sealed class WindowPlacementService
     {
         public int Left, Top, Right, Bottom;
     }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(nint window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsZoomed(nint window);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

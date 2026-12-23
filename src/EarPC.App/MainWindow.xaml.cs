@@ -123,11 +123,11 @@ public partial class MainWindow : Window
         {
             Show();
         }
-        _placement?.EnsureOnScreen();
         if (WindowState == WindowState.Minimized)
         {
             WindowState = _placement?.Current is { Maximized: true } ? WindowState.Maximized : WindowState.Normal;
         }
+        _placement?.EnsureOnScreen();
         Activate();
         Topmost = true;
         Topmost = false;
@@ -937,6 +937,12 @@ public partial class MainWindow : Window
 
     private void TrackConnection(bool connected)
     {
+        if (!connected && _connectedSinceUtc is { } since && DateTime.UtcNow - since > TimeSpan.FromSeconds(10))
+        {
+            // The last connection worked, so reconnect at once. The waiting time is only for repeated failures.
+            _autoConnectCooldowns.Clear();
+        }
+
         if (!connected)
         {
             _connectedSinceUtc = null;

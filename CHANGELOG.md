@@ -23,6 +23,7 @@ Modified version of MR-1124/Nothing-Ear-PC v2.0.0. The additions are in the Wind
 - `--anc adaptive` command.
 
 ### Fixed
+- After a short dropout, the app reconnects at once instead of waiting up to 20 seconds.
 - The tray panel showed noise control as off, because reading the headphones slowed down while the window was hidden.
 - The white marker of noise control and bass was off center in narrower windows.
 - During LDAC, the personal sound guard turns the profile on once and shows no messages.
