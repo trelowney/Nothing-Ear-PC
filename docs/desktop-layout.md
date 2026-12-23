@@ -1,6 +1,6 @@
 # Desktop layout checks
 
-The Windows and Linux asset routers inject the shared `desktop-shell.js` and `desktop-theme.css` from `src/EarPC.App/WebAssets/`. Linux applies `linux-theme.css` last. Keep device markup in the pinned ear-web checkout unchanged.
+The Windows, Linux and macOS asset routers inject the shared `desktop-shell.js` and `desktop-theme.css` from `src/EarPC.App/WebAssets/`. Linux applies `linux-theme.css` last. Keep device markup in the pinned ear-web checkout unchanged.
 
 ## Equalizer
 

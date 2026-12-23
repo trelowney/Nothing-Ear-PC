@@ -6,6 +6,20 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ---
 
+## [2.2.0] — 2026-12-23 (trelowney fork)
+
+Nobody has tried the Linux and macOS apps with real headphones yet. They were tested automatically with simulated ones.
+
+### Added
+- macOS app for Apple silicon and Intel, as a DMG and a portable ZIP.
+- The Linux app has program profiles, saved EQ profiles, custom shortcuts, the personal sound guard, the Czech interface, window memory, the system theme and the update notice.
+- `--run <action>` performs any shortcut action from the command line, and `--open profiles` or `--open settings` opens that window.
+
+### Fixed
+- On Linux, quick changes could reach the headphones or the tray panel in the wrong order.
+
+---
+
 ## [2.1.1] — 2026-12-23 (trelowney fork)
 
 ### Added
