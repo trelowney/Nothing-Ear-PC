@@ -105,6 +105,14 @@ public partial class MainWindow : Window
             _flyoutWindow.QuitRequested += () => Dispatcher.Invoke(ForceExit);
             _flyoutWindow.ThemeToggleRequested += () => Dispatcher.Invoke(ToggleThemeAndPersist);
 
+            var volume = new VolumeService(new WindowsVolumeControl(),
+                () => Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress,
+                state => Dispatcher.InvokeAsync(() => _flyoutWindow?.UpdateVolume(state)),
+                message => _diagnostics.Record("ERR", "volume", message));
+            _flyoutWindow.VolumeRefreshRequested += volume.Refresh;
+            _flyoutWindow.VolumeChangeRequested += volume.SetPercent;
+            _flyoutWindow.MuteChangeRequested += volume.SetMuted;
+
             _trayIcon = new TrayIconService(_settings.IsLightTheme);
             _trayIcon.FlyoutToggleRequested += () => Dispatcher.Invoke(() => _flyoutWindow?.ToggleNearCursor());
             _trayIcon.ShowRequested += () => Dispatcher.Invoke(RestoreFromTray);

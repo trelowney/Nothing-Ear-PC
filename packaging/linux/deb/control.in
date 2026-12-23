@@ -7,7 +7,7 @@ Installed-Size: ${INSTALLED_SIZE}
 Maintainer: MR-1124 <noreply@github.com>
 Homepage: https://github.com/trelowney/Nothing-Ear-PC
 Depends: libc6, libstdc++6, libgcc-s1, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37, libglib2.0-0t64 | libglib2.0-0, bluez, libegl1, libgl1, xdg-utils
-Recommends: gnome-shell-extension-appindicator
+Recommends: gnome-shell-extension-appindicator, pulseaudio-utils
 Description: Native desktop companion for Nothing and CMF audio devices
  Desktop companion for controlling Nothing and CMF earbuds and headphones on Linux.
  Provides Active Noise Cancellation, Equalizer presets, Ultra Bass, In-Ear Detection,

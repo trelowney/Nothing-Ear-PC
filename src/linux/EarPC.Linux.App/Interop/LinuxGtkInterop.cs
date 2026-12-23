@@ -567,6 +567,18 @@ internal static class LinuxGtkInterop
     public static extern void gtk_toggle_button_set_active(IntPtr toggleButton, [MarshalAs(UnmanagedType.I1)] bool isActive);
 
     [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr gtk_scale_new_with_range(int orientation, double min, double max, double step);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_scale_set_draw_value(IntPtr scale, bool drawValue);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern double gtk_range_get_value(IntPtr range);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_range_set_value(IntPtr range, double value);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr gtk_progress_bar_new();
 
     [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]

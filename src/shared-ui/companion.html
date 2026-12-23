@@ -56,6 +56,11 @@ pre { margin:0; flex:1; overflow:auto; font:11px/1.5 ui-monospace,Menlo,Consolas
 #panel .seg { display:flex; gap:6px; } #panel .seg button { flex:1; padding:7px 4px; border-radius:10px; }
 .bat { flex:1; text-align:center; } .bat b { display:block; font-size:15px; }
 .bat i { display:block; height:4px; border-radius:2px; background:var(--line); margin-top:4px; overflow:hidden; } .bat i::after { content:""; display:block; height:100%; width:var(--p,0%); background:var(--green); }
+.volume { display:flex; align-items:center; gap:10px; }
+input[type=range] { -webkit-appearance:none; appearance:none; flex:1; min-width:0; height:18px; margin:0; background:none; }
+input[type=range]::-webkit-slider-runnable-track { height:5px; border-radius:3px; background:linear-gradient(to right,var(--on) var(--p,0%),var(--line) var(--p,0%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; margin-top:-5.5px; border-radius:50%; background:var(--on); }
+input[type=range]:focus-visible { outline:2px solid var(--red); border-radius:8px; }
 [hidden] { display:none !important; }
 </style>
 </head>
@@ -132,6 +137,7 @@ pre { margin:0; flex:1; overflow:auto; font:11px/1.5 ui-monospace,Menlo,Consolas
   <div class="card" id="pnOff"><p class="hint" style="margin-bottom:10px">No Nothing or CMF device active</p><button class="primary" data-act="connect">Connect Device</button></div>
   <div id="pnOn" style="display:flex;flex-direction:column;gap:10px">
     <div class="card row" id="pnBat"></div>
+    <div class="card" id="pnVolCard" hidden><div class="row"><h2 class="grow">Volume</h2><span class="hint" id="pnVolText"></span></div><div class="volume"><input type="range" id="pnVol" min="0" max="100" aria-label="Volume"><button id="pnMute">Mute</button></div></div>
     <div class="card" id="pnAncCard"><h2>Noise Control</h2><div class="seg" id="pnAnc"></div><div class="seg" id="pnStrength" style="margin-top:6px"></div></div>
     <div class="card" id="pnBassCard"><h2>Bass Enhance</h2><div class="seg" id="pnBass"></div></div>
     <div class="card" id="pnEqCard"><h2>Equalizer</h2><select id="pnEq"></select></div>

@@ -358,12 +358,37 @@
     }
     $("pnEq").onchange = (e) => post("command", { command: { action: "selectEqMode", index: Number(e.target.value) } });
 
+    // ---- Volume in the tray panel ----
+    let volume = null, volumeTouchedAt = -700;
+    function showVolume(v) {
+        volume = v.available ? v : null;
+        $("pnVolCard").hidden = !volume;
+        if (!volume) return;
+        $("pnVol").value = v.percent;
+        $("pnVol").style.setProperty("--p", `${v.percent}%`);
+        $("pnVolText").textContent = v.muted ? t("Muted") : `${v.percent}%`;
+        $("pnMute").classList.toggle("on", v.muted);
+        $("pnMute").setAttribute("aria-pressed", v.muted);
+    }
+    function changeVolume(change, action, data) {
+        volumeTouchedAt = performance.now();
+        showVolume({ ...volume, ...change });
+        post(action, data);
+    }
+    $("pnVol").oninput = (e) => {
+        const percent = Number(e.target.value);
+        changeVolume({ percent, muted: volume.muted && percent === 0 }, "volume", { percent });
+    };
+    $("pnMute").onclick = () => changeVolume({ muted: !volume.muted }, "mute", { muted: !volume.muted });
+
     document.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => post(b.dataset.act); });
     document.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => post("close"); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented) post("close"); });
 
     window.companion = {
         load(data) { ({ profiles: loadProfiles, settings: loadSettings, panel: loadPanel })[view](data); },
+        // The slider is ahead of the system while the user moves it.
+        volume(v) { if (!v.available || performance.now() - volumeTouchedAt >= 700) showVolume(v); },
         status(text) { (view === "settings" ? $("settingsStatus") : $("status")).textContent = text; },
         log(text) { $("log").textContent = text; },
         bands(bands, text) { if (eq) { eq.bands = bands; showEq(); } status(text); },

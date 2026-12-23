@@ -96,6 +96,21 @@ trap 'fail "line ${LINENO}: ${BASH_COMMAND}"' ERR
 openbox >/dev/null 2>&1 &
 sleep 1
 
+# Sound outputs of the computer: the headphones and one that must stay as it is.
+pulseaudio -n --daemonize=yes --exit-idle-time=-1 --log-target=file:"${WORK}/pulse.log" \
+  -L "module-null-sink sink_name=speakers" -L "module-null-sink sink_name=bluez_output.AA_BB_CC_11_22_33.1" -L module-native-protocol-unix
+SINK=bluez_output.AA_BB_CC_11_22_33.1
+sink() { LC_ALL=C pactl "get-sink-$1" "${2:-${SINK}}" | grep -oE '[0-9]+%|yes|no' | head -n1; }
+expect_sink() { # description, volume or mute, value
+  for _ in $(seq 1 20); do
+    if [[ "$(sink "$2")" == "$3" ]]; then echo "ok: $1"; return; fi
+    sleep 0.25
+  done
+  fail "$1 (wanted $3, got $(sink "$2"))"
+}
+pactl set-sink-volume "${SINK}" 40%
+pactl set-sink-volume speakers 25%
+
 start
 expect "remembered headphones connect by themselves" .state.isConnected true
 expect "noise cancellation is read" .state.anc.mode on
@@ -127,6 +142,27 @@ expect "previous setting returns when the program is closed" .state.anc.mode on
 xdotool key ctrl+alt+f
 sleep 2
 shot panel
+# The wheel moves only the slider, so go down the panel until the volume changes.
+PANEL="$(xdotool search --onlyvisible --name 'Quick Control' | tail -n1)"
+eval "$(xdotool getwindowgeometry --shell "${PANEL}")"
+ROW=0
+for ((y = Y + 60; y < Y + HEIGHT - 40; y += 6)); do
+  xdotool mousemove $((X + 120)) "$y" click 4
+  sleep 0.15
+  if [[ "$(sink volume)" != "40%" ]]; then ROW=$((y + 4)); break; fi
+done
+[[ ${ROW} -gt 0 ]] || fail "the wheel did not change the volume"
+echo "ok: the slider changes the volume of the headphones ($(sink volume))"
+xdotool mousemove $((X + WIDTH - 50)) "${ROW}" click 1
+expect_sink "the button mutes the headphones" mute yes
+sleep 1
+shot panel-muted
+xdotool click 1
+expect_sink "the button ends mute" mute no
+[[ "$(sink volume speakers)" == "25%" ]] || fail "another sound output was changed"
+pactl set-sink-volume "${SINK}" 80%
+sleep 3
+shot panel-volume
 xdotool key ctrl+alt+f
 sleep 1
 
@@ -170,4 +206,5 @@ shot light
 quit
 
 if grep -iE 'critical|warning|exception' "${WORK}/app.log"; then fail "the app reported problems"; fi
+pulseaudio --kill
 echo "Desktop test passed."

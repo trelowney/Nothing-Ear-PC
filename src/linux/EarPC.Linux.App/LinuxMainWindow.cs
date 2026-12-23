@@ -52,6 +52,7 @@ internal sealed partial class LinuxMainWindow
     private RememberedConnectionMonitor? _connectionMonitor;
     private StatusNotifierItemTrayService? _trayService;
     private LinuxTrayFlyoutWindow? _flyoutWindow;
+    private VolumeService? _volume;
     private FlyoutState _latestFlyoutState = FlyoutState.Disconnected;
     private string? _activeBluetoothAddress;
     private string? _pendingConnectionError;
@@ -275,6 +276,13 @@ internal sealed partial class LinuxMainWindow
             var json = JsonSerializer.Serialize(cmd);
             EvaluateJavaScript($"window.earDesktop?.executeFlyoutCommand({json});");
         });
+        _volume = new VolumeService(new PactlVolumeControl(),
+            () => Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress,
+            state => MarshalToGtk(() => _flyoutWindow?.UpdateVolume(state)),
+            message => _diagnostics.Record("ERR", "volume", message));
+        _flyoutWindow.VolumeRefreshRequested += _volume.Refresh;
+        _flyoutWindow.VolumeChangeRequested += _volume.SetPercent;
+        _flyoutWindow.MuteChangeRequested += _volume.SetMuted;
         _flyoutWindow.OpenMainWindowRequested += () => MarshalToGtk(RestoreFromTray);
         _flyoutWindow.ConnectRequested += () => MarshalToGtk(() =>
         {
@@ -2215,6 +2223,14 @@ internal sealed partial class LinuxMainWindow
               min-height: 4px;
               border-radius: 999px;
             }
+            scale { padding: 6px 8px; min-height: 0; }
+            scale trough { min-height: 5px; border: none; border-radius: 999px; background-image: none; box-shadow: none; }
+            scale highlight { min-height: 5px; border: none; border-radius: 999px; background-image: none; }
+            scale slider { min-width: 14px; min-height: 14px; margin: -5px; border: none; border-radius: 999px; background-image: none; box-shadow: none; }
+            .ear-dark scale trough { background-color: #2E2E38; }
+            .ear-dark scale highlight, .ear-dark scale slider { background-color: #F4F4F5; }
+            .ear-light scale trough { background-color: #D5D7E0; }
+            .ear-light scale highlight, .ear-light scale slider { background-color: #111114; }
             progressbar progress {
               background-color: #22C55E;
               border-color: #22C55E;

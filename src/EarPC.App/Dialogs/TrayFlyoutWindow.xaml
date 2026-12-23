@@ -309,6 +309,38 @@
                     </Grid>
                 </Border>
 
+                <!-- Volume of the headphones' sound output -->
+                <StackPanel x:Name="VolumeSection" Margin="0,0,0,12" Visibility="Collapsed">
+                    <Grid Margin="2,0,2,8">
+                        <TextBlock Text="Volume" FontSize="12" Foreground="{DynamicResource FlyoutTextSecondaryBrush}" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="VolumeLabel" FontSize="11" Foreground="{DynamicResource FlyoutTextMutedBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="VolumeMuteBtn" Grid.Column="0" Style="{StaticResource FlyoutTileStyle}" Width="34" Height="34" Click="VolumeMute_Click">
+                            <TextBlock x:Name="VolumeMuteIcon" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+
+                        <Slider x:Name="VolumeSlider"
+                                Grid.Column="2"
+                                Style="{StaticResource FlyoutBassSliderStyle}"
+                                AutomationProperties.Name="Volume"
+                                VerticalAlignment="Center"
+                                Minimum="0"
+                                Maximum="100"
+                                SmallChange="2"
+                                LargeChange="10"
+                                IsMoveToPointEnabled="True"
+                                PreviewMouseWheel="VolumeSlider_PreviewMouseWheel"
+                                ValueChanged="VolumeSlider_ValueChanged" />
+                    </Grid>
+                </StackPanel>
+
                 <!-- Noise Control Section -->
                 <StackPanel x:Name="AncSection" Margin="0,0,0,12">
                     <TextBlock Text="Noise Control" FontSize="12" Foreground="{DynamicResource FlyoutTextSecondaryBrush}" Margin="2,0,0,8" />

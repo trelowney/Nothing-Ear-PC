@@ -38,8 +38,16 @@ public partial class TrayFlyoutWindow : Window
     private bool _isRepositioning;
     private DispatcherTimer? _bassDebounceTimer;
     private int _pendingBassLevel;
+    private readonly DispatcherTimer _volumeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private VolumeState? _volume;
+    private long _volumeTouchedAt = -VolumeQuietMs;
+    private const int VolumeQuietMs = 700;
 
     public event Action<object>? CommandRequested;
+    /// <summary>Raised when the panel opens and every second while it is visible.</summary>
+    public event Action? VolumeRefreshRequested;
+    public event Action<int>? VolumeChangeRequested;
+    public event Action<bool>? MuteChangeRequested;
     public event Action? OpenMainWindowRequested;
     public event Action? ProjectPageRequested;
     public event Action? QuitRequested;
@@ -64,6 +72,16 @@ public partial class TrayFlyoutWindow : Window
             }
         };
 
+        _volumeTimer.Tick += (_, _) => VolumeRefreshRequested?.Invoke();
+        IsVisibleChanged += (_, _) =>
+        {
+            _volumeTimer.IsEnabled = IsVisible;
+            if (IsVisible)
+            {
+                VolumeRefreshRequested?.Invoke();
+            }
+        };
+
         FlyoutVersionText.Text = $" · v{AppThemeService.GetAppVersion()}";
         ApplyTheme(isLight: false, animate: false);
         ApplyState(_state);
@@ -80,6 +98,71 @@ public partial class TrayFlyoutWindow : Window
         _audio = audio;
         HeaderStatusText.Text = HeaderStatus(_state.IsConnected);
         HeaderStatusText.ToolTip = audio?.Details;
+    }
+
+    /// <summary>Null hides the slider: the headphones are not a sound output of this computer.</summary>
+    public void UpdateVolume(VolumeState? volume)
+    {
+        // The slider is ahead of the system while the user moves it.
+        if (volume is null || Environment.TickCount64 - _volumeTouchedAt >= VolumeQuietMs)
+        {
+            ShowVolume(volume);
+        }
+    }
+
+    private void ShowVolume(VolumeState? volume)
+    {
+        _volume = volume;
+        VolumeSection.Visibility = volume is null ? Visibility.Collapsed : Visibility.Visible;
+        if (volume is null)
+        {
+            return;
+        }
+        bool wasSyncing = _isSyncingUi;
+        _isSyncingUi = true;
+        // Only a real difference, so that a drag is not rounded under the user's hand.
+        if ((int)Math.Round(VolumeSlider.Value) != volume.Percent)
+        {
+            VolumeSlider.Value = volume.Percent;
+        }
+        _isSyncingUi = wasSyncing;
+        VolumeLabel.Text = volume.Muted ? T("Muted") : $"{volume.Percent}%";
+        VolumeMuteBtn.Background = volume.Muted ? _tileActiveBg : _tileIdleBg;
+        VolumeMuteBtn.BorderBrush = volume.Muted ? _tileActiveBorder : _tileIdleBorder;
+        VolumeMuteIcon.Foreground = volume.Muted ? _textDark : _textLight;
+        VolumeMuteIcon.Text = volume.Muted ? "\uE74F" : volume.Percent switch { 0 => "\uE992", < 34 => "\uE993", < 67 => "\uE994", _ => "\uE995" };
+        string action = T(volume.Muted ? "Unmute" : "Mute");
+        VolumeMuteBtn.ToolTip = action;
+        System.Windows.Automation.AutomationProperties.SetName(VolumeMuteBtn, action);
+    }
+
+    private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        int percent = (int)Math.Round(e.NewValue);
+        if (_isSyncingUi || _volume is null || percent == _volume.Percent)
+        {
+            return;
+        }
+        _volumeTouchedAt = Environment.TickCount64;
+        ShowVolume(new VolumeState(percent, _volume.Muted && percent == 0));
+        VolumeChangeRequested?.Invoke(percent);
+    }
+
+    private void VolumeSlider_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        VolumeSlider.Value = Math.Round(VolumeSlider.Value) + Math.Sign(e.Delta) * VolumeSlider.SmallChange;
+        e.Handled = true;
+    }
+
+    private void VolumeMute_Click(object sender, RoutedEventArgs e)
+    {
+        if (_volume is null)
+        {
+            return;
+        }
+        _volumeTouchedAt = Environment.TickCount64;
+        ShowVolume(_volume with { Muted = !_volume.Muted });
+        MuteChangeRequested?.Invoke(_volume.Muted);
     }
 
     public void UpdateState(FlyoutState state)

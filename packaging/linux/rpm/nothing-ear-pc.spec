@@ -23,6 +23,8 @@ Requires:       xdg-utils
 Requires:       libicu
 %endif
 
+Recommends:     pulseaudio-utils
+
 %description
 Desktop companion for Nothing and CMF earbuds and headphones on Linux.
 Supports ANC/Transparency, Equalizer presets, Ultra Bass, Low Latency,

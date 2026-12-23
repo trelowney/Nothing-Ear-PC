@@ -58,6 +58,10 @@ public sealed class CompanionPage(
         _ => new { version, state = automation.State }
     });
 
+    /// <summary>Null hides the slider: the headphones are not a sound output of this computer.</summary>
+    public void ShowVolume(VolumeState? volume) =>
+        Call("panel", "volume", new { available = volume is not null, percent = volume?.Percent ?? 0, muted = volume?.Muted ?? false });
+
     public void ShowStatus(string view, string text) => Call(view, "status", text);
 
     public void Handle(JsonElement message)

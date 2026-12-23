@@ -24,6 +24,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
     private CompanionPage _companionPage = null!;
     private SerialBridgeHost _bridge = null!;
     private RememberedConnectionMonitor? _monitor;
+    private VolumeService _volume = null!;
 
     private nint _application, _window, _webView, _header, _leftBar, _rightBar, _statusItem, _popover, _panelWebView, _statusMenu;
     private nint _versionButton, _homeButton, _themeButton, _contextLabel, _batteryLabel;
@@ -45,6 +46,15 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
             SaveSettings, (source, text) => _log.Record("SYS", source, text));
         _automation.WorkingConnectionLost += () => _monitor?.RetryAtOnce();
         _companionPage = new CompanionPage(environment, _settings, _log, _automation, _version, this);
+        _volume = new VolumeService(new MacVolumeControl(), () => _activeAddress ?? _settings.LastDeviceAddress,
+            state => MainThread.Post(() =>
+            {
+                if (_panelWebView != 0)
+                {
+                    _companionPage.ShowVolume(state);
+                }
+            }),
+            message => _log.Record("ERR", "volume", message));
 
         _bridge = new SerialBridgeHost(mock ? new MockNothingBluetoothTransport() : new MacBluetoothTransport(), this, this, _log);
         _bridge.DeviceAuthorized += choice => MainThread.Post(() =>
@@ -376,6 +386,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
         ObjC.Send(_popover, "showRelativeToRect:ofView:preferredEdge:", ObjC.GetRect(button, "bounds"), button, 1);
         ObjC.Send(_application, "activateIgnoringOtherApps:", 1);
         _companionPage.Load("panel");
+        _volume.Refresh();
     }
 
     // ---- Companion windows ----
@@ -555,6 +566,10 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
         }
         _ = _automation.FollowProgramsAsync(MacDesktop.ActiveProgram(), MacDesktop.RunningPrograms);
         _ = _automation.WatchPersonalSoundAsync();
+        if (_popover != 0 && ObjC.Is(_popover, "isShown"))
+        {
+            _volume.Refresh();
+        }
         if (_settings.CheckForUpdates && !_updateOffered && DateTime.UtcNow >= _nextUpdateCheck)
         {
             _nextUpdateCheck = DateTime.UtcNow.AddHours(24);
@@ -1031,6 +1046,12 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
             case "toggleTheme":
                 ToggleTheme();
                 ObjC.Send(_popover, "setAppearance:", Appearance());
+                break;
+            case "volume":
+                _volume.SetPercent(message.GetProperty("percent").GetInt32());
+                break;
+            case "mute":
+                _volume.SetMuted(message.GetProperty("muted").GetBoolean());
                 break;
             case "openApp":
                 ObjC.Send(_popover, "performClose:", 0);

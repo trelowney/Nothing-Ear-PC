@@ -49,6 +49,15 @@ internal sealed class LinuxTrayFlyoutWindow
     private IntPtr _rightBar;
     private IntPtr _rightPctLabel;
 
+    private const int VolumeQuietMs = 700;
+    private IntPtr _volumeCard;
+    private IntPtr _volumeScale;
+    private IntPtr _volumeLabel;
+    private IntPtr _volumeMuteBtn;
+    private VolumeState? _volume;
+    private bool _syncingVolume;
+    private long _volumeTouchedAt = -VolumeQuietMs;
+
     private IntPtr _ancCard;
     private IntPtr _ancOnBtn;
     private IntPtr _ancTransBtn;
@@ -74,6 +83,10 @@ internal sealed class LinuxTrayFlyoutWindow
     private IntPtr _themeBtn;
 
     public event Action<object>? CommandRequested;
+    /// <summary>Raised when the panel opens; the owner also refreshes every second while it is visible.</summary>
+    public event Action? VolumeRefreshRequested;
+    public event Action<int>? VolumeChangeRequested;
+    public event Action<bool>? MuteChangeRequested;
     public event Action? OpenMainWindowRequested;
     public event Action? ConnectRequested;
     public event Action? OpenSettingsRequested;
@@ -101,6 +114,7 @@ internal sealed class LinuxTrayFlyoutWindow
         BuildWindow();
         ApplyTheme(isLightTheme);
         ApplyState(_state);
+        ShowVolume(_volume);
     }
 
     public void ToggleNearCursor(bool isLightTheme)
@@ -120,6 +134,7 @@ internal sealed class LinuxTrayFlyoutWindow
         ShowMainPanel();
         PositionNearCursorOrWorkArea();
         _isVisible = true;
+        VolumeRefreshRequested?.Invoke();
         LinuxGtkInterop.gtk_window_present(_window);
         LinuxGtkInterop.gtk_widget_show(_window);
     }
@@ -131,6 +146,39 @@ internal sealed class LinuxTrayFlyoutWindow
             _isVisible = false;
             LinuxGtkInterop.gtk_widget_hide(_window);
         }
+    }
+
+    /// <summary>Null hides the slider: the headphones are not a sound output of this computer.</summary>
+    public void UpdateVolume(VolumeState? volume)
+    {
+        // The slider is ahead of the system while the user moves it.
+        if (volume is null || Environment.TickCount64 - _volumeTouchedAt >= VolumeQuietMs)
+        {
+            ShowVolume(volume);
+        }
+    }
+
+    private void ShowVolume(VolumeState? volume)
+    {
+        _volume = volume;
+        if (_window == IntPtr.Zero)
+        {
+            return;
+        }
+        if (volume is null)
+        {
+            LinuxGtkInterop.gtk_widget_hide(_volumeCard);
+            return;
+        }
+        _syncingVolume = true;
+        if ((int)Math.Round(LinuxGtkInterop.gtk_range_get_value(_volumeScale)) != volume.Percent)
+        {
+            LinuxGtkInterop.gtk_range_set_value(_volumeScale, volume.Percent);
+        }
+        _syncingVolume = false;
+        LinuxGtkInterop.gtk_label_set_text(_volumeLabel, volume.Muted ? T("Muted") : $"{volume.Percent}%");
+        SetActiveClass(_volumeMuteBtn, volume.Muted);
+        LinuxGtkInterop.gtk_widget_show(_volumeCard);
     }
 
     public void UpdateState(FlyoutState state)
@@ -261,6 +309,7 @@ internal sealed class LinuxTrayFlyoutWindow
         // Main Connected Panel
         _mainPanel = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationVertical, 10);
         BuildBatteryCard(_mainPanel);
+        BuildVolumeCard(_mainPanel);
         BuildNoiseCard(_mainPanel);
         BuildBassCard(_mainPanel);
         LinuxGtkInterop.gtk_box_pack_start(root, _mainPanel, false, false, 0);
@@ -338,6 +387,54 @@ internal sealed class LinuxTrayFlyoutWindow
         LinuxGtkInterop.gtk_box_pack_start(col, bar, false, false, 0);
         LinuxGtkInterop.gtk_box_pack_start(parent, col, true, true, 0);
         return (pct, bar, col);
+    }
+
+    private void BuildVolumeCard(IntPtr parent)
+    {
+        _volumeCard = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationVertical, 6);
+        AddCssClass(_volumeCard, "ear-flyout-card");
+
+        var titleRow = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
+        var title = LinuxGtkInterop.gtk_label_new(T("Volume"));
+        LinuxGtkInterop.gtk_label_set_xalign(title, 0f);
+        AddCssClass(title, "ear-flyout-section");
+        _volumeLabel = LinuxGtkInterop.gtk_label_new("");
+        AddCssClass(_volumeLabel, "ear-flyout-subtitle");
+        LinuxGtkInterop.gtk_box_pack_start(titleRow, title, true, true, 0);
+        LinuxGtkInterop.gtk_box_pack_start(titleRow, _volumeLabel, false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(_volumeCard, titleRow, false, false, 0);
+
+        var row = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
+        _volumeScale = LinuxGtkInterop.gtk_scale_new_with_range(LinuxGtkInterop.GtkOrientationHorizontal, 0, 100, 2);
+        LinuxGtkInterop.gtk_scale_set_draw_value(_volumeScale, false);
+        LinuxGtkInterop.gtk_widget_set_tooltip_text(_volumeScale, T("Volume"));
+        var changed = PinDelegate<LinuxGtkInterop.ButtonClickedCallback>((_, _) =>
+        {
+            int percent = (int)Math.Round(LinuxGtkInterop.gtk_range_get_value(_volumeScale));
+            if (_syncingVolume || _volume is null || percent == _volume.Percent)
+            {
+                return;
+            }
+            _volumeTouchedAt = Environment.TickCount64;
+            ShowVolume(new VolumeState(percent, _volume.Muted && percent == 0));
+            VolumeChangeRequested?.Invoke(percent);
+        });
+        LinuxGtkInterop.g_signal_connect_data(_volumeScale, "value-changed", Marshal.GetFunctionPointerForDelegate(changed), IntPtr.Zero, IntPtr.Zero, 0);
+        _volumeMuteBtn = CreateButton(T("Mute"), "ear-flyout-seg", () =>
+        {
+            if (_volume is null)
+            {
+                return;
+            }
+            _volumeTouchedAt = Environment.TickCount64;
+            ShowVolume(_volume with { Muted = !_volume.Muted });
+            MuteChangeRequested?.Invoke(_volume.Muted);
+        });
+        LinuxGtkInterop.gtk_box_pack_start(row, _volumeScale, true, true, 0);
+        LinuxGtkInterop.gtk_box_pack_start(row, _volumeMuteBtn, false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(_volumeCard, row, false, false, 0);
+
+        LinuxGtkInterop.gtk_box_pack_start(parent, _volumeCard, false, false, 0);
     }
 
     private void BuildNoiseCard(IntPtr parent)

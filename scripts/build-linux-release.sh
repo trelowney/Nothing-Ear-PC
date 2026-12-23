@@ -116,6 +116,7 @@ Runtime Dependencies (system libraries):
 - GTK 3 (\`libgtk-3-0\` / \`gtk3\`)
 - WebKitGTK 4.1 (\`libwebkit2gtk-4.1-0\` / \`webkit2gtk4.1\` / \`webkit2gtk-4.1\`; fallback \`4.0\`)
 - BlueZ 5 (\`bluez\`) + \`xdg-utils\` + \`libicu\`
+- Optional: \`pactl\` (\`pulseaudio-utils\` / \`libpulse\`) for the volume slider
 EOF
   cp "icons/dark_mode.png" "${PORTABLE_STAGE}/nothing-ear-pc.png"
   cp "packaging/linux/desktop/nothing-ear-pc.desktop" "${PORTABLE_STAGE}/nothing-ear-pc.desktop"

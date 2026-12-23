@@ -28,6 +28,7 @@ The additions work in the Windows, Linux and macOS apps unless a point says othe
 - **Saved EQ profiles.** Store any number of 8-band equalizer profiles, load the one held in the headphones, and import or export them as JSON. Needs a model with the advanced equalizer.
 - **Custom keyboard shortcuts.** Choose your own key combinations in the Profiles window.
 - **Personal sound profile guard.** Turns the personal sound profile back on when it switches off by itself. Turning it off in this app is respected. Turning it off from your phone is not recognized, so the guard turns it on again. During LDAC it tries only once and stays silent, because the headphones may refuse the profile then. You can disable the guard in Settings.
+- **Headphone volume in the tray panel.** A slider and a mute button for the system volume of the headphones. Other sound outputs stay as they are.
 - **Live codec readout.** Shows the codec, bitrate, sampling rate and bit depth on Windows when the separate, paid [Alternative A2DP Driver](https://www.bluetoothgoodies.com/a2dp/) is installed. This app does not include the driver and does not add LDAC support by itself.
 - **Czech interface.** English is the default on every system. Choose Čeština in **Settings → Language** and restart the app.
 - **Updates.** Windows updates itself after asking. Linux and macOS announce a new version. See [Updates](#updates).
@@ -63,11 +64,11 @@ The files are not code-signed, so Windows may warn about an unknown publisher. Y
 
 | Area | How |
 | --- | --- |
-| Saved EQ, returning to the previous EQ, personal sound guard, LDAC readout, reconnecting from the tray | One pair of Nothing earbuds (B171) on Windows 11 |
+| Saved EQ, returning to the previous EQ, personal sound guard, LDAC readout, headphone volume, reconnecting from the tray | One pair of Nothing earbuds (B171) on Windows 11 |
 | Noise control, bass and low latency inside program profiles, more than one pair of headphones | Simulated only |
 | SBC and AAC readout | Not tested |
-| Linux app: connecting, noise control, program profiles, shortcuts, window memory | Automated tests on Ubuntu 24.04 and 26.04 desktops under X11, with simulated headphones. **Not tried with real headphones**, on Wayland or on other distributions. |
-| macOS app: the same areas | Automated tests on macOS 26 on Apple silicon, the Intel version through Rosetta, with simulated headphones. **Not tried with real headphones, nor on macOS 12 to 14.** |
+| Linux app: connecting, noise control, headphone volume, program profiles, shortcuts, window memory | Automated tests on Ubuntu 24.04 and 26.04 desktops under X11, with simulated headphones. **Not tried with real headphones**, on Wayland or on other distributions. |
+| macOS app: the same areas except headphone volume, which was tried only on the sound output of the test computer | Automated tests on macOS 26 on Apple silicon, the Intel version through Rosetta, with simulated headphones. **Not tried with real headphones, nor on macOS 12 to 14.** |
 
 ## Get the app
 
@@ -90,7 +91,7 @@ The Windows installer replaces the original Nothing Ear (PC) if you have it inst
 
 **Windows** requires Windows 10 build 19041 or later, Bluetooth Classic and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The portable EXE stores settings in a `data` folder beside the executable, so keep that folder when replacing the app.
 
-**Linux** requires BlueZ 5, GTK 3, WebKitGTK 4.1 or 4.0, ICU and xdg-utils. On GNOME, enable an AppIndicator extension for tray support or use the **Panel** button in the window.
+**Linux** requires BlueZ 5, GTK 3, WebKitGTK 4.1 or 4.0, ICU and xdg-utils. On GNOME, enable an AppIndicator extension for tray support or use the **Panel** button in the window. The volume slider needs `pactl` (package `pulseaudio-utils` or `libpulse`), which most distributions already have.
 
 **macOS** blocks the app at first, because it is not signed with a paid Apple certificate. If you trust it, open it once, then choose **System Settings → Privacy & Security → Open Anyway** (on macOS 12, **System Preferences → Security & Privacy**). Or drag the app to Applications and run:
 
@@ -124,7 +125,7 @@ Select an image for the full-size view. These captures come from the original v2
 | Tune your sound | Noise cancellation, transparency, bass enhancement, EQ presets, custom EQ and spatial audio |
 | Customize your device | Touch gestures, in-ear detection, low latency and dual connection |
 | Check your device | Earbud, headphone and case battery levels, low-battery alerts, firmware version and Find My Earbuds |
-| Keep controls nearby | Tray flyout, launch at login, automatic reconnection and light or dark mode, by default the same as in the system |
+| Keep controls nearby | Tray flyout with a volume slider, launch at login, automatic reconnection and light or dark mode, by default the same as in the system |
 
 Features depend on your model and firmware. The app communicates directly with your device using Windows WinRT, Linux BlueZ or macOS IOBluetooth.
 

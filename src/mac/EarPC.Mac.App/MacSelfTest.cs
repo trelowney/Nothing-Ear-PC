@@ -39,10 +39,33 @@ internal static class MacSelfTest
         MacHotkeys.Set(false, new Dictionary<string, string>());
         Check("running programs are listed", MacDesktop.RunningPrograms().Count > 3);
 
+        Volume();
+
         nint application = ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication");
         _ = ChannelAsync();
         ObjC.Send(application, "run");
         return 1;
+    }
+
+    /// <summary>Changes the volume of the first output that has one and puts it back.</summary>
+    private static void Volume()
+    {
+        var outputs = MacVolumeControl.Outputs();
+        Check($"sound outputs are listed: {string.Join(", ", outputs.Select(o => o.Uid))}", outputs.Count > 0);
+        if (outputs.FirstOrDefault(o => MacVolumeControl.GetVolume(o.Id) is not null) is not { Id: > 0 } output)
+        {
+            Console.WriteLine("skipped: no output has a volume");
+            return;
+        }
+        var control = new MacVolumeControl();
+        VolumeState before = control.Read(output.Uid)!;
+        control.Write(output.Uid, 35, null);
+        Check("volume changes", control.Read(output.Uid) is { Percent: >= 32 and <= 38 });
+        control.Write(output.Uid, null, true);
+        Check("mute turns on", control.Read(output.Uid)!.Muted);
+        control.Write(output.Uid, null, false);
+        Check("mute turns off and the volume stays", control.Read(output.Uid) is { Muted: false, Percent: >= 32 and <= 38 });
+        control.Write(output.Uid, before.Percent, before.Muted);
     }
 
     private static async Task ChannelAsync()

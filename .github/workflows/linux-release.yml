@@ -63,6 +63,8 @@ jobs:
             x11-apps \
             scrot \
             jq \
+            pulseaudio \
+            pulseaudio-utils \
             dbus-x11 \
             libegl1 \
             libgl1
