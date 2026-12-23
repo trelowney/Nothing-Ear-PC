@@ -165,6 +165,10 @@ jobs:
           name: nothing-ear-pc-linux-packages
           path: dist/linux/
 
+      - name: Say on what this was compiled
+        shell: bash
+        run: bash scripts/print-build-system.sh "Linux x64 and arm64"
+
   publish-release:
     concurrency: release-draft-${{ github.ref_name }}
     needs: package-linux

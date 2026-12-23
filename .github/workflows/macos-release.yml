@@ -86,6 +86,10 @@ jobs:
             dist/macos/*.dmg
             dist/macos/*.zip
 
+      - name: Say on what this was compiled
+        shell: bash
+        run: bash scripts/print-build-system.sh "macOS ${{ matrix.arch }}"
+
   publish-release:
     concurrency: release-draft-${{ github.ref_name }}
     needs: build-and-test

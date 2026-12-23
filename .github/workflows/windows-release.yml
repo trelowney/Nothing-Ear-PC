@@ -79,6 +79,10 @@ jobs:
           name: nothing-ear-pc-windows-packages
           path: dist/windows/
 
+      - name: Say on what this was compiled
+        shell: bash
+        run: bash scripts/print-build-system.sh "Windows x64"
+
   publish-release:
     concurrency: release-draft-${{ github.ref_name }}
     needs: build-and-test
