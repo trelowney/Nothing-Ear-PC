@@ -143,6 +143,7 @@ sleep 2
 shot settings
 xdotool key Escape
 sleep 1
+if xdotool search --onlyvisible --name 'Nastavení$' >/dev/null; then fail "Escape did not close the settings"; fi
 
 xdotool windowsize --sync "$(main_window)" 980 640
 xdotool windowmove --sync "$(main_window)" 260 170

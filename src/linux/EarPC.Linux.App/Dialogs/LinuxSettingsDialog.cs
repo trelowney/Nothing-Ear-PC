@@ -104,6 +104,18 @@ internal sealed class LinuxSettingsDialog
         });
         LinuxGtkInterop.g_signal_connect_data(_dialog, "delete-event", Marshal.GetFunctionPointerForDelegate(deleteCb), IntPtr.Zero, IntPtr.Zero, 0);
 
+        const uint escape = 0xFF1B;
+        var keyCb = PinDelegate<LinuxGtkInterop.DeleteEventCallback>((_, gdkEvent, _) =>
+        {
+            if (LinuxGtkInterop.gdk_event_get_keyval(gdkEvent, out uint key) == 0 || key != escape)
+            {
+                return false;
+            }
+            CancelAndClose();
+            return true;
+        });
+        LinuxGtkInterop.g_signal_connect_data(_dialog, "key-press-event", Marshal.GetFunctionPointerForDelegate(keyCb), IntPtr.Zero, IntPtr.Zero, 0);
+
         var outer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationVertical, 12);
         LinuxGtkInterop.gtk_widget_set_margin_start(outer, 20);
         LinuxGtkInterop.gtk_widget_set_margin_end(outer, 20);

@@ -631,6 +631,9 @@ internal static class LinuxGtkInterop
     public static extern IntPtr gdk_atom_intern([MarshalAs(UnmanagedType.LPUTF8Str)] string atomName, [MarshalAs(UnmanagedType.I1)] bool onlyIfExists);
 
     [DllImport(GdkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int gdk_event_get_keyval(IntPtr gdkEvent, out uint keyval);
+
+    [DllImport(GdkLib, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr gdk_display_get_default();
 
     [DllImport(GdkLib, CallingConvention = CallingConvention.Cdecl)]
