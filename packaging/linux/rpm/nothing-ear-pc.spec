@@ -3,11 +3,11 @@
 %global __strip /bin/true
 
 Name:           nothing-ear-pc
-Version:        %{?_version:%{_version}}%{!?_version:2.0.0}
+Version:        %{?_version:%{_version}}%{!?_version:2.2.0}
 Release:        1%{?dist}
 Summary:        Native desktop companion for Nothing and CMF audio devices
 License:        AGPL-3.0-only
-URL:            https://github.com/MR-1124/Nothing-Ear-PC
+URL:            https://github.com/trelowney/Nothing-Ear-PC
 
 %if 0%{?suse_version}
 Requires:       libgtk-3-0

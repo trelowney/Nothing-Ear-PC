@@ -17,6 +17,7 @@ Nobody has tried the Linux and macOS apps with real headphones yet. They were te
 
 ### Fixed
 - On Linux, quick changes could reach the headphones or the tray panel in the wrong order.
+- The Linux packages linked to the original project instead of this one.
 
 ---
 

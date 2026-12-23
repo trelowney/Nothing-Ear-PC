@@ -25,9 +25,14 @@
     <category>Audio</category>
     <category>Utility</category>
   </categories>
-  <url type="homepage">https://github.com/MR-1124/Nothing-Ear-PC</url>
-  <url type="bugtracker">https://github.com/MR-1124/Nothing-Ear-PC/issues</url>
+  <url type="homepage">https://github.com/trelowney/Nothing-Ear-PC</url>
+  <url type="bugtracker">https://github.com/trelowney/Nothing-Ear-PC/issues</url>
   <releases>
+    <release version="2.2.0" date="2026-12-23">
+      <description>
+        <p>The trelowney edition brings program profiles, saved equalizer profiles, custom shortcuts, the Czech interface and window memory to Linux.</p>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-21">
       <description>
         <p>The new dashboard keeps battery, sound and gesture controls together. Search 20 device profiles, change presets from the tray and use command-line controls from scripts.</p>

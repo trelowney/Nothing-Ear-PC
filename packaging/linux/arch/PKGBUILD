@@ -1,11 +1,11 @@
 # Maintainer: MR-1124
 pkgname=nothing-ear-pc
-pkgver=2.0.0
+pkgver=2.2.0
 pkgrel=1
 _earweb_commit=108c85457722f10475873f84425964cc0414bd1f
 pkgdesc="Native desktop companion for Nothing and CMF audio devices"
 arch=('x86_64' 'aarch64')
-url="https://github.com/MR-1124/Nothing-Ear-PC"
+url="https://github.com/trelowney/Nothing-Ear-PC"
 license=('AGPL-3.0-only')
 depends=('gtk3' 'webkit2gtk-4.1' 'bluez' 'xdg-utils' 'icu')
 makedepends=('dotnet-sdk>=10.0' 'git')
