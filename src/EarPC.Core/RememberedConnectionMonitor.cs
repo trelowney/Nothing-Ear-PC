@@ -1,12 +1,10 @@
-using EarPC.Bluetooth;
-
-namespace EarPC.Linux.Bluetooth;
+namespace EarPC.Bluetooth;
 
 /// <summary>
-/// Watches BlueZ paired/remembered devices via a 3-second polling timer (and optional D-Bus
+/// Watches remembered headphones on Linux and macOS via a 3-second polling timer (and optional
 /// immediate wakeups) to trigger background RFCOMM connection once a remembered headset connects.
 /// </summary>
-public sealed class BlueZConnectionMonitor : IAsyncDisposable
+public sealed class RememberedConnectionMonitor : IAsyncDisposable
 {
     private readonly SerialBridgeHost _serialBridge;
     private readonly Func<AppSettings> _getSettings;
@@ -16,14 +14,20 @@ public sealed class BlueZConnectionMonitor : IAsyncDisposable
     private readonly SemaphoreSlim _wakeSignal = new(0, 8);
     private readonly CancellationTokenSource _cts = new();
 
+    private readonly Action<IReadOnlyDictionary<string, bool>>? _reportStatus;
+    private readonly Func<bool>? _wantsStatus;
     private Task? _loopTask;
 
-    public BlueZConnectionMonitor(
+    public RememberedConnectionMonitor(
         SerialBridgeHost serialBridge,
         Func<AppSettings> getSettings,
         Func<bool> canAttemptAutoConnect,
-        Func<BluetoothDeviceChoice, RememberedBluetoothDevice, Task> onAutoConnectReady)
+        Func<BluetoothDeviceChoice, RememberedBluetoothDevice, Task> onAutoConnectReady,
+        Action<IReadOnlyDictionary<string, bool>>? reportStatus = null,
+        Func<bool>? wantsStatus = null)
     {
+        _reportStatus = reportStatus;
+        _wantsStatus = wantsStatus;
         _serialBridge = serialBridge;
         _getSettings = getSettings;
         _canAttemptAutoConnect = canAttemptAutoConnect;
@@ -54,6 +58,35 @@ public sealed class BlueZConnectionMonitor : IAsyncDisposable
         {
             _tracker.ClearSuppression(bluetoothAddress);
         }
+    }
+
+    /// <summary>A working connection was lost, so try again without the usual waiting time.</summary>
+    public void RetryAtOnce()
+    {
+        _tracker.ClearCooldowns();
+        WakeNow();
+    }
+
+    /// <summary>Tells which remembered headphones are connected to this computer.</summary>
+    private async Task ReportStatusAsync(AppSettings settings, CancellationToken ct)
+    {
+        if (_reportStatus is null || _wantsStatus?.Invoke() != true || settings.RememberedDevices.Count == 0)
+        {
+            return;
+        }
+        var status = new Dictionary<string, bool>();
+        foreach (string address in settings.RememberedDevices.Select(d => d.BluetoothAddress).Where(a => !string.IsNullOrWhiteSpace(a)).ToList())
+        {
+            try
+            {
+                status[address] = await _serialBridge.IsDeviceConnectedAsync(address, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                status[address] = false;
+            }
+        }
+        _reportStatus(status);
     }
 
     public void WakeNow()
@@ -87,6 +120,7 @@ public sealed class BlueZConnectionMonitor : IAsyncDisposable
                 ct.ThrowIfCancellationRequested();
 
                 var settings = _getSettings();
+                await ReportStatusAsync(settings, ct).ConfigureAwait(false);
                 if (!settings.AutoConnectRemembered ||
                     settings.RememberedDevices.Count == 0 ||
                     _serialBridge.HasOpenPorts ||

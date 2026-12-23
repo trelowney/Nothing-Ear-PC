@@ -10,6 +10,11 @@ public static class LocalizationService
 {
     public static readonly string[] SupportedLanguages = ["en", "cs", "es", "fr", "de"];
 
+    public static readonly IReadOnlyDictionary<string, string> LanguageNames = new Dictionary<string, string>
+    {
+        ["en"] = "English", ["cs"] = "Čeština", ["es"] = "Español", ["fr"] = "Français", ["de"] = "Deutsch"
+    };
+
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog =
         new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
         {

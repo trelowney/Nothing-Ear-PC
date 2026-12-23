@@ -30,6 +30,9 @@
     <EmbeddedResource Include="..\..\EarPC.App\WebAssets\**\*">
       <LogicalName>desktop-ui/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="..\..\shared-ui\*.*">
+      <LogicalName>desktop-ui/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\..\..\icons\*.png">
       <LogicalName>desktop-ui/icons/%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

@@ -27,14 +27,9 @@ public partial class MainWindow : Window
     private TrayIconService? _trayIcon;
     private TrayFlyoutWindow? _flyoutWindow;
     private GlobalHotkeyService? _hotkeys;
-    private readonly AppProfileController _profileController = new();
+    private readonly HeadphoneAutomation _automation;
     private System.Windows.Threading.DispatcherTimer? _profileTimer;
-    private PersonalSoundGuard? _personalSoundGuard;
     private A2dpStatus? _audioStatus;
-    private DateTime _nextPersonalSoundReadUtc;
-    private string? _lastExternalProgram;
-    private string? _candidateProgram;
-    private DateTime? _connectedSinceUtc;
     private bool _exitRestoreDone;
     private bool _updateOffered;
     private WindowPlacementService? _placement;
@@ -71,6 +66,21 @@ public partial class MainWindow : Window
         _environment = environment;
         _settings = AppSettingsStore.Load(environment);
         _diagnostics.AttachLogDirectory(environment.LogsDirectory);
+        _automation = new HeadphoneAutomation(
+            _settings,
+            DispatchFlyoutCommandAsync,
+            (message, warning) => _trayIcon?.ShowNotification("Nothing Ear (PC)", message,
+                warning ? System.Windows.Forms.ToolTipIcon.Warning : System.Windows.Forms.ToolTipIcon.Info),
+            () =>
+            {
+                lock (_settingsLock)
+                {
+                    AppSettingsStore.Save(_environment, _settings);
+                }
+            },
+            (source, message) => _diagnostics.Record("SYS", source, message));
+        // The last connection worked, so reconnect at once. The waiting time is only for repeated failures.
+        _automation.WorkingConnectionLost += _autoConnectCooldowns.Clear;
         _debugMode = debugMode;
         _smokeTestMode = smokeTestMode;
         _mockBtTestMode = mockBtTestMode;
@@ -146,9 +156,8 @@ public partial class MainWindow : Window
         {
             _exitRestoreDone = true;
             _profileTimer?.Stop();
-            if (_latestFlyoutState.IsConnected && _profileController.HasPendingRestore)
+            if (await _automation.RestoreBeforeExitAsync())
             {
-                await ApplyAppProfileAsync(null);
                 await Task.Delay(700);
             }
         }
@@ -169,8 +178,10 @@ public partial class MainWindow : Window
                 _profileTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 _profileTimer.Tick += async (_, _) =>
                 {
-                    await CheckAppProfilesAsync();
-                    await RequestPersonalSoundReadingAsync();
+                    string? program = ProgramMonitor.GetForegroundProgram();
+                    bool isOwnWindow = string.Equals(program, Path.GetFileNameWithoutExtension(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase);
+                    await _automation.FollowProgramsAsync(isOwnWindow ? null : program, ProgramMonitor.GetRunningPrograms);
+                    await _automation.WatchPersonalSoundAsync();
                     UpdateAudioStatus();
                 };
                 _profileTimer.Start();
@@ -514,7 +525,7 @@ public partial class MainWindow : Window
                         if (parsed is not null)
                         {
                             _latestFlyoutState = parsed;
-                            TrackConnection(parsed.IsConnected);
+                            _automation.UpdateState(parsed);
                             _flyoutWindow?.UpdateState(parsed);
                             CheckLowBatteryAlerts(parsed);
                         }
@@ -522,9 +533,10 @@ public partial class MainWindow : Window
                     break;
 
                 case "personalSound":
-                    HandlePersonalSound(
+                    _automation.PersonalSoundReported(
                         doc.RootElement.GetProperty("source").GetString() == "user",
-                        doc.RootElement.GetProperty("enabled").GetBoolean());
+                        doc.RootElement.GetProperty("enabled").GetBoolean(),
+                        A2dpStatusReader.Read(Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress)?.Codec == "LDAC");
                     break;
 
                 case "connectRemembered":
@@ -599,6 +611,11 @@ public partial class MainWindow : Window
     private async void Core_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         LoadingOverlay.Visibility = Visibility.Collapsed;
+        if (_isOnHomeHub)
+        {
+            // The start script still has the list from when the app started.
+            await WebView.CoreWebView2.ExecuteScriptAsync($"window.__earRememberedDevices = {BuildRememberedDevicesJson()};");
+        }
 
         if (!string.IsNullOrEmpty(_pendingConnectionError) &&
             WebView.CoreWebView2.Source.Contains("index.html", StringComparison.OrdinalIgnoreCase))
@@ -858,7 +875,7 @@ public partial class MainWindow : Window
             BatteryText.Text = "";
             _trayIcon?.UpdateStatus(UiText.T("Disconnected"));
             _latestFlyoutState = FlyoutState.Disconnected;
-            TrackConnection(false);
+            _automation.UpdateState(FlyoutState.Disconnected);
             _flyoutWindow?.UpdateState(FlyoutState.Disconnected);
         }
     }
@@ -876,6 +893,28 @@ public partial class MainWindow : Window
             case IpcCommandProtocol.CmdFlyout:
                 _flyoutWindow?.ToggleNearCursor();
                 return IpcResponse.Success("Toggled tray flyout.", _latestFlyoutState, ver);
+            case IpcCommandProtocol.CmdOpen:
+                // The dialog stays open, so answer first.
+                _ = Dispatcher.BeginInvoke(() =>
+                {
+                    RestoreFromTray();
+                    if (OwnedWindows.OfType<Window>().Any(w => w.IsVisible && w is ProfilesDialog or SettingsDialog))
+                    {
+                        return;
+                    }
+                    if (request.Value == "settings")
+                    {
+                        OpenSettingsDialog();
+                    }
+                    else
+                    {
+                        ProfilesButton_Click(this, new RoutedEventArgs());
+                    }
+                });
+                return IpcResponse.Success($"Opened {request.Value}.", _latestFlyoutState, ver);
+            case IpcCommandProtocol.CmdRun when request.Value == HotkeyActions.ToggleFlyout:
+                await RunHotkeyActionAsync(request.Value);
+                return IpcResponse.Success("Toggled tray flyout.", _latestFlyoutState, ver);
             case IpcCommandProtocol.CmdQuit:
                 _ = Dispatcher.BeginInvoke(ForceExit);
                 return IpcResponse.Success("Quitting.", version: ver);
@@ -883,6 +922,10 @@ public partial class MainWindow : Window
                 if (!_latestFlyoutState.IsConnected)
                 {
                     return IpcResponse.Fail("No device is currently connected.");
+                }
+                if (request.Command.Equals(IpcCommandProtocol.CmdRun, StringComparison.OrdinalIgnoreCase))
+                {
+                    await RunHotkeyActionAsync(request.Value ?? "");
                 }
                 var cmd = IpcCommandProtocol.ToFlyoutCommand(request, _latestFlyoutState);
                 if (cmd is not null)
@@ -906,72 +949,9 @@ public partial class MainWindow : Window
 
     private async Task RunHotkeyActionAsync(string action)
     {
-        switch (action)
+        if (!await _automation.RunActionAsync(action) && action == HotkeyActions.ToggleFlyout)
         {
-            case HotkeyActions.ToggleFlyout:
-                _flyoutWindow?.ToggleNearCursor();
-                break;
-            case HotkeyActions.CycleAnc:
-                await CycleAncAsync();
-                break;
-            case HotkeyActions.AncOn:
-                await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = "on" });
-                break;
-            case HotkeyActions.Transparency:
-                await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = "transparency" });
-                break;
-            case HotkeyActions.AncOff:
-                await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = "off" });
-                break;
-            case HotkeyActions.ToggleBass:
-                await DispatchFlyoutCommandAsync(new { action = "toggleBassEnhance" });
-                break;
-            case HotkeyActions.ToggleLowLatency:
-                await DispatchFlyoutCommandAsync(new { action = "toggleLowLatency" });
-                break;
-            case HotkeyActions.NextEqProfile:
-                await SelectNextEqProfileAsync();
-                break;
-        }
-    }
-
-    private async Task SelectNextEqProfileAsync()
-    {
-        FlyoutEqualizerState eq = _latestFlyoutState.Equalizer;
-        if (_settings.EqProfiles.Count == 0 || eq.AdvancedIndex is not int advanced)
-        {
-            return;
-        }
-        bool advancedActive = eq.Modes.Any(m => m.Index == advanced && m.IsActive);
-        int current = advancedActive
-            ? _settings.EqProfiles.FindIndex(p => EqProfileFormat.BandsEqual(p.Bands, eq.AdvancedBands))
-            : -1;
-        EqProfile next = _settings.EqProfiles[(current + 1) % _settings.EqProfiles.Count];
-        if (EqProfileFormat.Normalize(next.Bands) is { } bands)
-        {
-            await DispatchFlyoutCommandAsync(new { action = "applyEq", preset = advanced, bands });
-            _trayIcon?.ShowNotification("Nothing Ear (PC)", $"EQ: {next.Name}");
-        }
-    }
-
-    private void TrackConnection(bool connected)
-    {
-        if (!connected && _connectedSinceUtc is { } since && DateTime.UtcNow - since > TimeSpan.FromSeconds(10))
-        {
-            // The last connection worked, so reconnect at once. The waiting time is only for repeated failures.
-            _autoConnectCooldowns.Clear();
-        }
-
-        if (!connected)
-        {
-            _connectedSinceUtc = null;
-        }
-        else if (_connectedSinceUtc is null)
-        {
-            _connectedSinceUtc = DateTime.UtcNow;
-            _profileController.Invalidate();
-            _personalSoundGuard?.Reset();
-            _nextPersonalSoundReadUtc = DateTime.UtcNow.AddSeconds(4);
+            _flyoutWindow?.ToggleNearCursor();
         }
     }
 
@@ -989,135 +969,6 @@ public partial class MainWindow : Window
             : audio.IsReduced ? $"{audio.Details}\n{UiText.T("The driver lowered the quality because the Bluetooth signal cannot keep up.")}"
             : audio.Details;
         _flyoutWindow?.UpdateAudio(audio);
-    }
-
-    private async Task RequestPersonalSoundReadingAsync()
-    {
-        if (_connectedSinceUtc is null || DateTime.UtcNow < _nextPersonalSoundReadUtc)
-        {
-            return;
-        }
-        _nextPersonalSoundReadUtc = DateTime.UtcNow.AddSeconds(10);
-        await DispatchFlyoutCommandAsync(new { action = "readPersonalSound" });
-    }
-
-    private void HandlePersonalSound(bool changedByUser, bool enabled)
-    {
-        FlyoutState state = _latestFlyoutState;
-        if (!state.IsConnected)
-        {
-            return;
-        }
-        _personalSoundGuard ??= new PersonalSoundGuard(_settings.PersonalSoundExpected);
-        string device = $"{state.ModelBase}|{state.DeviceName}";
-        bool? before = _settings.PersonalSoundExpected.TryGetValue(device, out bool old) ? old : null;
-        var action = PersonalSoundAction.None;
-        bool ldac = A2dpStatusReader.Read(Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress)?.Codec == "LDAC";
-        if (changedByUser)
-        {
-            _personalSoundGuard.UserChanged(device, enabled, DateTime.UtcNow);
-        }
-        else
-        {
-            action = _personalSoundGuard.DeviceReported(device, enabled, _settings.PersonalSoundGuardEnabled, DateTime.UtcNow, ldac);
-        }
-
-        bool? after = _settings.PersonalSoundExpected.TryGetValue(device, out bool now) ? now : null;
-        if (before != after)
-        {
-            lock (_settingsLock)
-            {
-                AppSettingsStore.Save(_environment, _settings);
-            }
-        }
-        if (action == PersonalSoundAction.None)
-        {
-            return;
-        }
-
-        _diagnostics.Record("SYS", "personal-sound", action.ToString());
-        if (action == PersonalSoundAction.Restore)
-        {
-            _ = DispatchFlyoutCommandAsync(new { action = "setPersonalSound", enabled = true });
-            return;
-        }
-        if (ldac)
-        {
-            // It switches off often with LDAC, so a message each time would only disturb.
-            return;
-        }
-        bool restored = action == PersonalSoundAction.Restored;
-        _trayIcon?.ShowNotification("Nothing Ear (PC)",
-            UiText.T(restored
-                ? "The personal sound profile switched off by itself. It is on again."
-                : "The personal sound profile keeps switching off. LDAC may be blocking it."),
-            restored ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
-    }
-
-    private async Task CheckAppProfilesAsync()
-    {
-        // Follow the active window even while disconnected, so the right profile applies on connect.
-        // A window must stay active for two checks, which ignores quick Alt+Tab passes.
-        string? program = ProgramMonitor.GetForegroundProgram();
-        bool isOwnWindow = string.Equals(program, Path.GetFileNameWithoutExtension(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase);
-        if (program is not null && !isOwnWindow)
-        {
-            if (string.Equals(program, _candidateProgram, StringComparison.OrdinalIgnoreCase))
-            {
-                _lastExternalProgram = program;
-            }
-            _candidateProgram = program;
-        }
-
-        // Right after connecting the page still shows defaults; wait until real values were read.
-        if (_connectedSinceUtc is not { } since || (DateTime.UtcNow - since).TotalSeconds < 3)
-        {
-            return;
-        }
-
-        AppProfile? match = null;
-        if (_settings.AppProfilesEnabled && _settings.AppProfiles.Count > 0)
-        {
-            IReadOnlySet<string> running = _settings.AppProfiles.Any(p => p.Enabled && p.Trigger == AppProfile.TriggerRunning)
-                ? ProgramMonitor.GetRunningPrograms()
-                : new HashSet<string>();
-            match = AppProfile.FindMatch(_settings.AppProfiles, _lastExternalProgram, running);
-        }
-        await ApplyAppProfileAsync(match);
-    }
-
-    private async Task ApplyAppProfileAsync(AppProfile? profile)
-    {
-        FlyoutState state = _latestFlyoutState;
-        string? previousId = _profileController.ActiveProfileId;
-        HeadphoneSettings wanted = profile is null
-            ? HeadphoneSettings.Nothing
-            : HeadphoneSettings.FromProfile(profile, _settings.EqProfiles, state);
-        HeadphoneSettings change = _profileController.Evaluate(
-            profile?.Id, wanted, HeadphoneSettings.FromState(state), $"{state.ModelBase}|{state.DeviceName}");
-        if (previousId != profile?.Id)
-        {
-            _diagnostics.Record("SYS", "profile", profile is null ? "No program profile active." : $"Program profile: {profile.Name}");
-        }
-        foreach (object command in change.ToCommands())
-        {
-            await DispatchFlyoutCommandAsync(command);
-        }
-    }
-
-    private async Task CycleAncAsync()
-    {
-        if (!_latestFlyoutState.IsConnected || !_latestFlyoutState.Anc.Supported)
-        {
-            return;
-        }
-        string next = _latestFlyoutState.Anc.Mode?.ToLowerInvariant() switch
-        {
-            "on" => _latestFlyoutState.Anc.HasTransparency ? "transparency" : "off",
-            "transparency" => "off",
-            _ => "on"
-        };
-        await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = next });
     }
 
     private void CheckLowBatteryAlerts(FlyoutState state)
@@ -1644,7 +1495,7 @@ public partial class MainWindow : Window
             {
                 AppSettingsStore.Save(_environment, _settings);
             }
-            _profileController.Invalidate();
+            _automation.ProfilesChanged();
         }
         ApplyHotkeys();
     }

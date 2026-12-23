@@ -44,7 +44,8 @@ public sealed class AppProfile
     public static AppProfile? FindMatch(
         IEnumerable<AppProfile> profiles,
         string? foregroundProgram,
-        IReadOnlySet<string> runningPrograms)
+        IReadOnlySet<string> runningPrograms,
+        bool foregroundKnown = true)
     {
         foreach (AppProfile p in profiles)
         {
@@ -52,7 +53,7 @@ public sealed class AppProfile
             {
                 continue;
             }
-            bool match = p.Trigger == TriggerRunning
+            bool match = p.Trigger == TriggerRunning || !foregroundKnown
                 ? p.ProgramNames().Any(runningPrograms.Contains)
                 : foregroundProgram is not null &&
                   p.ProgramNames().Contains(foregroundProgram, StringComparer.OrdinalIgnoreCase);

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using EarPC.Bluetooth;
 using EarPC.Linux.App.Interop;
 using EarPC.Linux.Core;
+using static EarPC.Bluetooth.UiText;
 
 namespace EarPC.Linux.App.Dialogs;
 
@@ -17,7 +18,7 @@ internal sealed class LinuxSettingsDialog
     private readonly AppEnvironment _env;
     private readonly AppSettings _settings;
     private readonly ProtocolDiagnosticsLog _diagnostics;
-    private readonly Action<bool> _onThemeChanged;
+    private readonly Action<string> _onThemeChanged;
     private readonly Action<string> _openFolder;
     private readonly Action _onSaved;
     private readonly Action? _onClosed;
@@ -46,7 +47,9 @@ internal sealed class LinuxSettingsDialog
     private IntPtr _filterBtBtn;
     private IntPtr _filterWebBtn;
     private IntPtr _filterErrBtn;
-    private bool _selectedIsLight;
+    private IntPtr _systemThemeBtn;
+    private IntPtr _soundGuardSwitch;
+    private string _selectedTheme;
 
     public LinuxSettingsDialog(
         IntPtr parentWindow,
@@ -54,7 +57,7 @@ internal sealed class LinuxSettingsDialog
         AppSettings settings,
         ProtocolDiagnosticsLog diagnostics,
         bool isTrayHostAvailable,
-        Action<bool> onThemeChanged,
+        Action<string> onThemeChanged,
         Action<string> openFolder,
         Action onSaved,
         Action? onClosed = null)
@@ -69,7 +72,7 @@ internal sealed class LinuxSettingsDialog
         _onSaved = onSaved;
         _onClosed = onClosed;
         _initialTheme = settings.Theme;
-        _selectedIsLight = settings.IsLightTheme;
+        _selectedTheme = settings.FollowsSystemTheme ? "system" : settings.IsLightTheme ? "light" : "dark";
     }
 
     public void Show()
@@ -91,7 +94,7 @@ internal sealed class LinuxSettingsDialog
         }
 
         LinuxGtkInterop.gtk_window_set_modal(_dialog, true);
-        AddCssClass(_dialog, _selectedIsLight ? "ear-light" : "ear-dark");
+        AddCssClass(_dialog, _settings.IsLightTheme ? "ear-light" : "ear-dark");
         AddCssClass(_dialog, "ear-picker-window");
 
         var deleteCb = PinDelegate<LinuxGtkInterop.DeleteEventCallback>((_, _, _) =>
@@ -109,7 +112,7 @@ internal sealed class LinuxSettingsDialog
 
         // Header Row
         var headerRow = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 10);
-        var heading = LinuxGtkInterop.gtk_label_new($"SETTINGS & DIAGNOSTICS");
+        var heading = LinuxGtkInterop.gtk_label_new(T("SETTINGS & DIAGNOSTICS"));
         AddCssClass(heading, "ear-title");
         LinuxGtkInterop.gtk_box_pack_start(headerRow, heading, false, false, 0);
         var verBadge = LinuxGtkInterop.gtk_label_new($"v{ver}");
@@ -117,7 +120,7 @@ internal sealed class LinuxSettingsDialog
         LinuxGtkInterop.gtk_box_pack_start(headerRow, verBadge, false, false, 0);
         var headerSpacer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 0);
         LinuxGtkInterop.gtk_box_pack_start(headerRow, headerSpacer, true, true, 0);
-        LinuxGtkInterop.gtk_box_pack_start(headerRow, CreateButton("Close", CancelAndClose), false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(headerRow, CreateButton(T("Close"), CancelAndClose), false, false, 0);
         LinuxGtkInterop.gtk_box_pack_start(outer, headerRow, false, false, 0);
 
         // 2-Column Studio Body
@@ -129,16 +132,19 @@ internal sealed class LinuxSettingsDialog
 
         // Appearance Card (Segmented Theme Buttons)
         var appearanceCard = CreateCard();
-        AddCardHeader(appearanceCard, "APPEARANCE");
+        AddCardHeader(appearanceCard, T("APPEARANCE"));
         var themeRow = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
-        var themeSub = LinuxGtkInterop.gtk_label_new("App & tray theme mode");
+        var themeSub = LinuxGtkInterop.gtk_label_new(T("App & tray theme mode"));
         LinuxGtkInterop.gtk_label_set_xalign(themeSub, 0f);
         AddCssClass(themeSub, "ear-picker-subtitle");
         LinuxGtkInterop.gtk_box_pack_start(themeRow, themeSub, true, true, 0);
 
         var segBox = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 4);
-        _darkThemeBtn = CreateButton("Dark", () => SetThemeSelection(false));
-        _lightThemeBtn = CreateButton("Light", () => SetThemeSelection(true));
+        _systemThemeBtn = CreateButton(T("System"), () => SetThemeSelection("system"));
+        AddCssClass(_systemThemeBtn, "ear-flyout-seg");
+        LinuxGtkInterop.gtk_box_pack_start(segBox, _systemThemeBtn, false, false, 0);
+        _darkThemeBtn = CreateButton(T("Dark"), () => SetThemeSelection("dark"));
+        _lightThemeBtn = CreateButton(T("Light"), () => SetThemeSelection("light"));
         AddCssClass(_darkThemeBtn, "ear-flyout-seg");
         AddCssClass(_lightThemeBtn, "ear-flyout-seg");
         LinuxGtkInterop.gtk_box_pack_start(segBox, _darkThemeBtn, false, false, 0);
@@ -149,15 +155,15 @@ internal sealed class LinuxSettingsDialog
 
         // Startup & Tray Card (GtkSwitch toggles)
         var behaviorCard = CreateCard();
-        AddCardHeader(behaviorCard, "STARTUP & AUTO-CONNECT");
-        _autostartSwitch = AddSwitchRow(behaviorCard, "Start automatically on login (XDG)", _settings.StartWithWindows);
-        _autoConnectSwitch = AddSwitchRow(behaviorCard, "Auto-connect remembered earbuds", _settings.AutoConnectRemembered);
-        _closeToTraySwitch = AddSwitchRow(behaviorCard, "Close button hides to system tray", _settings.CloseToTray);
-        _minimizeToTraySwitch = AddSwitchRow(behaviorCard, "Minimize button hides to tray", _settings.MinimizeToTray);
+        AddCardHeader(behaviorCard, T("STARTUP & AUTO-CONNECT"));
+        _autostartSwitch = AddSwitchRow(behaviorCard, T("Start automatically on login (XDG)"), _settings.StartWithWindows);
+        _autoConnectSwitch = AddSwitchRow(behaviorCard, T("Auto-connect remembered earbuds"), _settings.AutoConnectRemembered);
+        _closeToTraySwitch = AddSwitchRow(behaviorCard, T("Close button hides to system tray"), _settings.CloseToTray);
+        _minimizeToTraySwitch = AddSwitchRow(behaviorCard, T("Minimize button hides to tray"), _settings.MinimizeToTray);
 
         var trayStatusText = _isTrayHostAvailable
-            ? "StatusNotifierItem tray host active."
-            : "No tray host detected (common on stock GNOME) — close exits.";
+            ? T("The system tray is available.")
+            : T("No system tray found, which is common on GNOME. Closing the window quits the app.");
         var trayStatusLabel = LinuxGtkInterop.gtk_label_new(trayStatusText);
         LinuxGtkInterop.gtk_label_set_xalign(trayStatusLabel, 0f);
         LinuxGtkInterop.gtk_label_set_line_wrap(trayStatusLabel, true);
@@ -167,28 +173,30 @@ internal sealed class LinuxSettingsDialog
 
         // Updates, Alerts & Shortcuts Card
         var updatesCard = CreateCard();
-        AddCardHeader(updatesCard, "UPDATES, ALERTS & SHORTCUTS");
-        _checkUpdatesSwitch = AddSwitchRow(updatesCard, "Check GitHub for updates on startup", _settings.CheckForUpdates);
-        _lowBatterySwitch = AddSwitchRow(updatesCard, $"Notify on low battery (<= {_settings.LowBatteryThreshold}%)", _settings.LowBatteryAlertsEnabled);
+        AddCardHeader(updatesCard, T("UPDATES, ALERTS & SHORTCUTS"));
+        _checkUpdatesSwitch = AddSwitchRow(updatesCard, T("Check GitHub for updates on startup"), _settings.CheckForUpdates);
+        _lowBatterySwitch = AddSwitchRow(updatesCard, T("Notify on low battery (≤ {0}%)", _settings.LowBatteryThreshold), _settings.LowBatteryAlertsEnabled);
+
+        _soundGuardSwitch = AddSwitchRow(updatesCard, T("Keep personal sound profile on"), _settings.PersonalSoundGuardEnabled);
 
         var langRow = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
-        var langLbl = LinuxGtkInterop.gtk_label_new("Language");
+        var langLbl = LinuxGtkInterop.gtk_label_new(T("Language"));
         AddCssClass(langLbl, "ear-picker-subtitle");
         LinuxGtkInterop.gtk_box_pack_start(langRow, langLbl, false, false, 0);
         _languageCombo = LinuxGtkInterop.gtk_combo_box_text_new();
         foreach (var lang in LocalizationService.SupportedLanguages)
         {
-            LinuxGtkInterop.gtk_combo_box_text_append(_languageCombo, lang, lang);
+            LinuxGtkInterop.gtk_combo_box_text_append(_languageCombo, lang, LocalizationService.LanguageNames[lang]);
         }
         var activeLang = LocalizationService.SupportedLanguages.Contains(_settings.Language, StringComparer.OrdinalIgnoreCase)
             ? _settings.Language.ToLowerInvariant()
             : "en";
         LinuxGtkInterop.gtk_combo_box_set_active_id(_languageCombo, activeLang);
         LinuxGtkInterop.gtk_box_pack_start(langRow, _languageCombo, true, true, 0);
-        LinuxGtkInterop.gtk_box_pack_start(langRow, CreateButton("Check Updates", () => _ = CheckUpdatesAsync()), false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(langRow, CreateButton(T("Check Updates"), () => _ = CheckUpdatesAsync()), false, false, 0);
         LinuxGtkInterop.gtk_box_pack_start(updatesCard, langRow, false, false, 2);
 
-        _updateStatusLabel = LinuxGtkInterop.gtk_label_new("Wayland/X11 shortcuts: nothing-ear-pc --anc on | --bass on | --flyout");
+        _updateStatusLabel = LinuxGtkInterop.gtk_label_new(T("The new language is used after the app restarts."));
         LinuxGtkInterop.gtk_label_set_xalign(_updateStatusLabel, 0f);
         LinuxGtkInterop.gtk_label_set_line_wrap(_updateStatusLabel, true);
         AddCssClass(_updateStatusLabel, "ear-picker-detail");
@@ -197,8 +205,8 @@ internal sealed class LinuxSettingsDialog
 
         // Storage & Device Card
         var storageCard = CreateCard();
-        AddCardHeader(storageCard, "ENVIRONMENT & DEVICE");
-        var modeLabel = _env.IsPortable ? "Portable" : "Installed";
+        AddCardHeader(storageCard, T("ENVIRONMENT & DEVICE"));
+        var modeLabel = T(_env.IsPortable ? "Portable" : "Installed");
         var storageLabel = LinuxGtkInterop.gtk_label_new($"{modeLabel} · v{ver} · {_env.DataDirectory}");
         LinuxGtkInterop.gtk_label_set_xalign(storageLabel, 0f);
         LinuxGtkInterop.gtk_label_set_line_wrap(storageLabel, true);
@@ -211,12 +219,12 @@ internal sealed class LinuxSettingsDialog
         LinuxGtkInterop.gtk_box_pack_start(storageCard, _rememberedLabel, false, false, 2);
 
         var storageBtnRow = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
-        var openFolderBtn = CreateButton("Open Data Folder", () =>
+        var openFolderBtn = CreateButton(T("Open Data Folder"), () =>
         {
             _env.EnsureDirectoriesExist();
             _openFolder(_env.DataDirectory);
         });
-        _forgetBtn = CreateButton("Forget Device", () =>
+        _forgetBtn = CreateButton(T("Forget Device"), () =>
         {
             _settings.ClearRememberedDevices();
             AppSettingsStore.Save(_env, _settings);
@@ -234,7 +242,7 @@ internal sealed class LinuxSettingsDialog
         AddCssClass(consoleCard, "ear-console-card");
 
         var consoleHeader = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
-        var consoleTitle = LinuxGtkInterop.gtk_label_new("BLUETOOTH CONSOLE");
+        var consoleTitle = LinuxGtkInterop.gtk_label_new(T("BLUETOOTH CONSOLE"));
         AddCssClass(consoleTitle, "ear-title");
         LinuxGtkInterop.gtk_box_pack_start(consoleHeader, consoleTitle, false, false, 0);
         _logCountLabel = LinuxGtkInterop.gtk_label_new("0");
@@ -242,9 +250,9 @@ internal sealed class LinuxSettingsDialog
         LinuxGtkInterop.gtk_box_pack_start(consoleHeader, _logCountLabel, false, false, 0);
         var cSpacer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 0);
         LinuxGtkInterop.gtk_box_pack_start(consoleHeader, cSpacer, true, true, 0);
-        LinuxGtkInterop.gtk_box_pack_start(consoleHeader, CreateButton("Refresh", RefreshDiagnostics), false, false, 0);
-        LinuxGtkInterop.gtk_box_pack_start(consoleHeader, CreateButton("Copy", CopyDiagnosticsToClipboard), false, false, 0);
-        LinuxGtkInterop.gtk_box_pack_start(consoleHeader, CreateButton("Clear", () =>
+        LinuxGtkInterop.gtk_box_pack_start(consoleHeader, CreateButton(T("Refresh"), RefreshDiagnostics), false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(consoleHeader, CreateButton(T("Copy"), CopyDiagnosticsToClipboard), false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(consoleHeader, CreateButton(T("Clear"), () =>
         {
             _diagnostics.Clear();
             RefreshDiagnostics();
@@ -277,14 +285,14 @@ internal sealed class LinuxSettingsDialog
 
         // Footer Save / Cancel
         var footer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
-        var credit = LinuxGtkInterop.gtk_label_new($"trelowney edition · based on the app by MR-1124 · v{ver}");
+        var credit = LinuxGtkInterop.gtk_label_new($"trelowney edition · {T("based on the app by MR-1124")} · v{ver}");
         AddCssClass(credit, "ear-picker-detail");
         LinuxGtkInterop.gtk_box_pack_start(footer, credit, false, false, 0);
         var spacer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 0);
         LinuxGtkInterop.gtk_box_pack_start(footer, spacer, true, true, 0);
-        LinuxGtkInterop.gtk_box_pack_start(footer, CreateButton("Cancel", CancelAndClose), false, false, 0);
+        LinuxGtkInterop.gtk_box_pack_start(footer, CreateButton(T("Cancel"), CancelAndClose), false, false, 0);
 
-        var saveBtn = CreateButton("Save & Close", SaveAndClose);
+        var saveBtn = CreateButton(T("Save & Close"), SaveAndClose);
         AddCssClass(saveBtn, "ear-primary-btn");
         LinuxGtkInterop.gtk_box_pack_start(footer, saveBtn, false, false, 0);
         LinuxGtkInterop.gtk_box_pack_start(outer, footer, false, false, 0);
@@ -297,18 +305,19 @@ internal sealed class LinuxSettingsDialog
         LinuxGtkInterop.gtk_widget_show_all(_dialog);
     }
 
-    private void SetThemeSelection(bool isLight)
+    private void SetThemeSelection(string theme)
     {
-        _selectedIsLight = isLight;
-        ApplyDialogThemeClass(isLight);
+        _selectedTheme = theme;
+        _onThemeChanged(theme);
+        ApplyDialogThemeClass(_settings.IsLightTheme);
         UpdateThemeSegmentedButtons();
-        _onThemeChanged(isLight);
     }
 
     private void UpdateThemeSegmentedButtons()
     {
-        SetClass(_darkThemeBtn, "ear-seg-active", !_selectedIsLight);
-        SetClass(_lightThemeBtn, "ear-seg-active", _selectedIsLight);
+        SetClass(_darkThemeBtn, "ear-seg-active", _selectedTheme == "dark");
+        SetClass(_lightThemeBtn, "ear-seg-active", _selectedTheme == "light");
+        SetClass(_systemThemeBtn, "ear-seg-active", _selectedTheme == "system");
     }
 
     private IntPtr CreateFilterBtn(string name)
@@ -361,7 +370,8 @@ internal sealed class LinuxSettingsDialog
         _settings.MinimizeToTray = LinuxGtkInterop.gtk_switch_get_active(_minimizeToTraySwitch);
         _settings.CheckForUpdates = LinuxGtkInterop.gtk_switch_get_active(_checkUpdatesSwitch);
         _settings.LowBatteryAlertsEnabled = LinuxGtkInterop.gtk_switch_get_active(_lowBatterySwitch);
-        _settings.Theme = _selectedIsLight ? "light" : "dark";
+        _settings.Theme = _selectedTheme;
+        _settings.PersonalSoundGuardEnabled = LinuxGtkInterop.gtk_switch_get_active(_soundGuardSwitch);
 
         var activeIdPtr = LinuxGtkInterop.gtk_combo_box_get_active_id(_languageCombo);
         if (activeIdPtr != IntPtr.Zero)
@@ -383,16 +393,14 @@ internal sealed class LinuxSettingsDialog
             // Non-fatal in read-only or restricted environments.
         }
 
-        _onThemeChanged(_selectedIsLight);
+        _onThemeChanged(_selectedTheme);
         _onSaved();
         DestroyDialog();
     }
 
     private void CancelAndClose()
     {
-        var wasLight = string.Equals(_initialTheme, "light", StringComparison.OrdinalIgnoreCase);
-        _settings.Theme = _initialTheme;
-        _onThemeChanged(wasLight);
+        _onThemeChanged(_initialTheme);
         DestroyDialog();
     }
 
@@ -414,18 +422,18 @@ internal sealed class LinuxSettingsDialog
         string summary;
         if (string.IsNullOrWhiteSpace(_settings.LastDeviceAddress) && count == 0)
         {
-            summary = "Remembered devices: None";
+            summary = T("Remembered devices: None");
             LinuxGtkInterop.gtk_widget_set_sensitive(_forgetBtn, false);
         }
         else if (!string.IsNullOrWhiteSpace(_settings.LastDeviceAddress))
         {
-            var extra = count > 1 ? $" (+{count - 1} more)" : string.Empty;
-            summary = $"Last: {_settings.LastDeviceName} ({_settings.LastDeviceAddress}){extra}";
+            var extra = count > 1 ? $" (+{count - 1})" : string.Empty;
+            summary = T("Last: {0}", $"{_settings.LastDeviceName} ({_settings.LastDeviceAddress}){extra}");
             LinuxGtkInterop.gtk_widget_set_sensitive(_forgetBtn, true);
         }
         else
         {
-            summary = $"Remembered devices: {count}";
+            summary = T("Remembered devices: {0}", count);
             LinuxGtkInterop.gtk_widget_set_sensitive(_forgetBtn, true);
         }
 
@@ -460,7 +468,7 @@ internal sealed class LinuxSettingsDialog
 
         if (filtered.Count == 0)
         {
-            var empty = LinuxGtkInterop.gtk_label_new("(No matching Bluetooth activity recorded yet)");
+            var empty = LinuxGtkInterop.gtk_label_new(T("(No matching Bluetooth activity recorded yet)"));
             LinuxGtkInterop.gtk_label_set_xalign(empty, 0f);
             AddCssClass(empty, "ear-log-time");
             LinuxGtkInterop.gtk_list_box_insert(_logListBox, empty, -1);

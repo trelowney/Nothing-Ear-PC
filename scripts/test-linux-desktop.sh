@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Drives the real app on a virtual X11 desktop with simulated headphones: shortcuts, program profiles,
+# window placement, language and command line. Usage: test-linux-desktop.sh <NothingEarPC> <screenshot folder>
+set -euo pipefail
+
+if [[ -z "${EAR_DESKTOP_TEST:-}" ]]; then
+  export EAR_DESKTOP_TEST=1
+  exec dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash "$0" "$@"
+fi
+
+SHOTS="$(mkdir -p "$2" && cd "$2" && pwd)"
+WORK="$(mktemp -d)"
+APP="${WORK}/NothingEarPC"
+SETTINGS="${WORK}/data/settings.json"
+cp "$1" "${APP}"
+mkdir -p "${WORK}/data"
+export HOME="${WORK}/home" XDG_RUNTIME_DIR="${WORK}/run"
+unset WAYLAND_DISPLAY XDG_SESSION_TYPE
+mkdir -p "${HOME}" && mkdir -m 0700 -p "${XDG_RUNTIME_DIR}"
+
+cat > "${SETTINGS}" <<'JSON'
+{
+  "Language": "cs", "Theme": "system", "StartWithWindows": false, "CloseToTray": false, "CheckForUpdates": false,
+  "GlobalHotkeysEnabled": true, "Hotkeys": { "ancOn": "Ctrl+Alt+N" },
+  "MainWindowBounds": { "Left": 150, "Top": 80, "Width": 1000, "Height": 700, "Maximized": false },
+  "AppProfiles": [
+    { "Id": "a", "Name": "Terminal", "Programs": "xterm", "Trigger": "foreground", "Anc": "transparency" }
+  ],
+  "RememberedDevices": [
+    { "BluetoothAddress": "AA:BB:CC:11:22:33", "DeviceName": "Nothing Ear (Mock)", "Sku": "FEB1C7", "ModelBase": "B171", "ModelJson": "" }
+  ]
+}
+JSON
+
+shot() { import -window root "${SHOTS}/$1.png"; }
+fail() {
+  echo "FAILED: $1"
+  shot failure || true
+  "${APP}" --status --portable || true
+  cat "${WORK}/app.log" "${WORK}"/data/Logs/* 2>/dev/null | tail -n 60
+  exit 1
+}
+status() { "${APP}" --portable --status 2>/dev/null | jq -r "$1" 2>/dev/null || true; }
+expect() { # description, jq filter, value
+  for _ in $(seq 1 60); do
+    if [[ "$(status "$2")" == "$3" ]]; then
+      echo "ok: $1"
+      return
+    fi
+    sleep 0.25
+  done
+  fail "$1 (wanted $3, got $(status "$2"))"
+}
+main_window() { xdotool search --onlyvisible --name '^Nothing Ear \(PC\)$' | head -n 1; }
+start() {
+  "${APP}" --portable --mock >"${WORK}/app.log" 2>&1 &
+  APP_PID=$!
+}
+quit() {
+  "${APP}" --portable --quit >/dev/null
+  for _ in $(seq 1 40); do
+    kill -0 "${APP_PID}" 2>/dev/null || { wait "${APP_PID}" || fail "exit code $?"; return; }
+    sleep 0.25
+  done
+  fail "the app did not quit"
+}
+# Allows for the frame the window manager adds.
+near() { local d=$(($1 - $2)); [[ ${d#-} -le 40 ]]; }
+expect_geometry() { # description, x, y, width, height
+  for _ in $(seq 1 20); do
+    eval "$(xdotool getwindowgeometry --shell "$(main_window)")"
+    if near "$X" "$2" && near "$Y" "$3" && near "$WIDTH" "$4" && near "$HEIGHT" "$5"; then
+      echo "ok: $1"
+      return
+    fi
+    sleep 0.25
+  done
+  fail "$1 (got ${X},${Y} ${WIDTH}x${HEIGHT})"
+}
+
+openbox >/dev/null 2>&1 &
+sleep 1
+
+start
+expect "remembered headphones connect by themselves" .state.isConnected true
+expect "noise cancellation is read" .state.anc.mode on
+expect_geometry "window opens where it was" 150 80 1000 700
+sleep 4
+shot main
+
+xdotool key ctrl+alt+a
+expect "shortcut changes noise control" .state.anc.mode transparency
+"${APP}" --portable --run cycleAnc >/dev/null
+expect "command line runs the same action" .state.anc.mode off
+xdotool key ctrl+alt+n
+expect "changed shortcut works" .state.anc.mode on
+if "${APP}" --portable --run nonsense >/dev/null 2>&1; then fail "unknown action was accepted"; fi
+
+xterm &
+XTERM_PID=$!
+expect "program profile applies to the active window" .state.anc.mode transparency
+kill "${XTERM_PID}"
+xdotool windowactivate --sync "$(main_window)" || true
+xclock &
+XCLOCK_PID=$!
+sleep 1
+xdotool search --name xclock windowactivate --sync || true
+expect "previous setting returns" .state.anc.mode on
+kill "${XCLOCK_PID}"
+
+xdotool key ctrl+alt+f
+sleep 2
+shot panel
+xdotool key ctrl+alt+f
+sleep 1
+
+WINDOW="$(main_window)"
+xdotool windowactivate --sync "${WINDOW}"
+"${APP}" --portable --open profiles >/dev/null
+sleep 3
+xdotool search --onlyvisible --name '^Profily a zkratky$' >/dev/null || fail "the profiles window did not open"
+shot profiles
+xdotool key alt+F4
+sleep 1
+"${APP}" --portable --open settings >/dev/null
+sleep 2
+shot settings
+xdotool key Escape
+sleep 1
+
+xdotool windowsize --sync "$(main_window)" 900 640
+xdotool windowmove --sync "$(main_window)" 260 170
+sleep 1
+eval "$(xdotool getwindowgeometry --shell "$(main_window)")"
+quit
+jq -e '.MainWindowBounds.Width >= 860 and .MainWindowBounds.Width <= 940' "${SETTINGS}" >/dev/null || fail "size was not saved"
+
+start
+expect "restarts and connects again" .state.isConnected true
+expect_geometry "window returns after a restart" "$X" "$Y" "$WIDTH" "$HEIGHT"
+quit
+
+# A window left on a monitor that is gone must come back to a visible place.
+jq '.MainWindowBounds.Left = 5000 | .Theme = "light"' "${SETTINGS}" > "${SETTINGS}.new" && mv "${SETTINGS}.new" "${SETTINGS}"
+start
+expect "starts without the other monitor" .state.isConnected true
+eval "$(xdotool getwindowgeometry --shell "$(main_window)")"
+[[ "$X" -ge 0 && "$X" -lt 900 ]] || fail "window is off screen at $X"
+sleep 4
+shot light
+quit
+
+if grep -iE 'critical|warning|exception' "${WORK}/app.log"; then fail "the app reported problems"; fi
+echo "Desktop test passed."

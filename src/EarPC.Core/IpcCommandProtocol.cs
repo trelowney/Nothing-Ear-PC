@@ -36,6 +36,8 @@ public static class IpcCommandProtocol
     public const string CmdStatus = "STATUS";
     public const string CmdFlyout = "FLYOUT";
     public const string CmdQuit = "QUIT";
+    public const string CmdRun = "RUN";
+    public const string CmdOpen = "OPEN";
     public const string CmdAnc = "ANC";
     public const string CmdAncStrength = "ANC_STRENGTH";
     public const string CmdBass = "BASS";
@@ -85,6 +87,26 @@ public static class IpcCommandProtocol
             {
                 request = new IpcRequest { Command = CmdQuit };
                 return true;
+            }
+            if (arg.Equals("--open", StringComparison.OrdinalIgnoreCase))
+            {
+                if (next?.ToLowerInvariant() is "profiles" or "settings")
+                {
+                    request = new IpcRequest { Command = CmdOpen, Value = next.ToLowerInvariant() };
+                    return true;
+                }
+                error = "Expected --open <profiles|settings>.";
+                return false;
+            }
+            if (arg.Equals("--run", StringComparison.OrdinalIgnoreCase))
+            {
+                if (HotkeyActions.All.FirstOrDefault(a => a.Id.Equals(next, StringComparison.OrdinalIgnoreCase)).Id is { } action)
+                {
+                    request = new IpcRequest { Command = CmdRun, Value = action };
+                    return true;
+                }
+                error = $"Expected --run <{string.Join('|', HotkeyActions.All.Select(a => a.Id))}>.";
+                return false;
             }
             if (arg.Equals("--anc", StringComparison.OrdinalIgnoreCase))
             {
@@ -303,6 +325,9 @@ public static class IpcCommandProtocol
           --status                          Print running instance status JSON
           --show | --activate               Restore the main window
           --flyout                          Toggle the tray quick-control panel
+          --open <profiles|settings>        Open that window
+          --run <action>                    Run a shortcut action: cycleAnc, ancOn, transparency, ancOff,
+                                            toggleBass, toggleLowLatency, nextEqProfile, toggleFlyout
           --anc <on|off|transparency|adaptive>
           --anc-strength <low|mid|high|adaptive>
           --bass <on|off|0-5>               Toggle or set Ultra Bass level

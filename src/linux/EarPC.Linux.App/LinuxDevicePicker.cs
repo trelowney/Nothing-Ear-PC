@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using EarPC.Bluetooth;
 using EarPC.Linux.App.Interop;
+using static EarPC.Bluetooth.UiText;
 
 namespace EarPC.Linux.App;
 
@@ -161,13 +162,13 @@ internal sealed class LinuxDevicePicker : IDevicePicker
             LinuxGtkInterop.gtk_widget_set_margin_top(root, 16);
             LinuxGtkInterop.gtk_widget_set_margin_bottom(root, 16);
 
-            var heading = LinuxGtkInterop.gtk_label_new("Select your paired earbuds");
+            var heading = LinuxGtkInterop.gtk_label_new(T("Select your paired earbuds"));
             LinuxGtkInterop.gtk_label_set_xalign(heading, 0f);
             AddCssClass(heading, "ear-picker-heading");
             LinuxGtkInterop.gtk_box_pack_start(root, heading, false, false, 0);
 
             var subtitle = LinuxGtkInterop.gtk_label_new(
-                "Keep earbuds out of the case and connected via Linux Bluetooth Settings before connecting.");
+                T("Keep earbuds out of the case and connected via Linux Bluetooth Settings before connecting."));
             LinuxGtkInterop.gtk_label_set_xalign(subtitle, 0f);
             LinuxGtkInterop.gtk_label_set_line_wrap(subtitle, true);
             AddCssClass(subtitle, "ear-picker-subtitle");
@@ -220,8 +221,8 @@ internal sealed class LinuxDevicePicker : IDevicePicker
             LinuxGtkInterop.gtk_box_pack_start(root, _scrolled, true, true, 0);
 
             _emptyLabel = LinuxGtkInterop.gtk_label_new(
-                "No paired Nothing or CMF audio devices exposing RFCOMM services were found.\n" +
-                "Pair your earbuds in Bluetooth Settings, take them out of the case, and click Refresh.");
+                T("No paired Nothing or CMF audio devices exposing RFCOMM services were found.\n" +
+                "Pair your earbuds in Bluetooth Settings, take them out of the case, and click Refresh."));
             LinuxGtkInterop.gtk_label_set_line_wrap(_emptyLabel, true);
             LinuxGtkInterop.gtk_label_set_xalign(_emptyLabel, 0.5f);
             AddCssClass(_emptyLabel, "ear-picker-empty");
@@ -229,10 +230,10 @@ internal sealed class LinuxDevicePicker : IDevicePicker
 
             var footer = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
 
-            _refreshButton = CreateFooterButton("Refresh", OnRefreshClicked);
-            var btSettingsBtn = CreateFooterButton("Bluetooth Settings", () => _openBluetoothSettings());
-            var cancelBtn = CreateFooterButton("Cancel", () => Finish(null));
-            _connectButton = CreateFooterButton("Connect", OnConnectClicked);
+            _refreshButton = CreateFooterButton(T("Refresh"), OnRefreshClicked);
+            var btSettingsBtn = CreateFooterButton(T("Bluetooth Settings"), () => _openBluetoothSettings());
+            var cancelBtn = CreateFooterButton(T("Cancel"), () => Finish(null));
+            _connectButton = CreateFooterButton(T("Connect"), OnConnectClicked);
             AddCssClass(_connectButton, "ear-primary-btn");
 
             LinuxGtkInterop.gtk_box_pack_start(footer, _refreshButton, false, false, 0);
@@ -286,7 +287,7 @@ internal sealed class LinuxDevicePicker : IDevicePicker
         private void OnRefreshClicked()
         {
             LinuxGtkInterop.gtk_widget_set_sensitive(_refreshButton, false);
-            LinuxGtkInterop.gtk_button_set_label(_refreshButton, "Scanning...");
+            LinuxGtkInterop.gtk_button_set_label(_refreshButton, T("Scanning..."));
 
             _ = Task.Run(async () =>
             {
@@ -301,7 +302,7 @@ internal sealed class LinuxDevicePicker : IDevicePicker
                         }
 
                         BindDevices(refreshed);
-                        LinuxGtkInterop.gtk_button_set_label(_refreshButton, "Refresh");
+                        LinuxGtkInterop.gtk_button_set_label(_refreshButton, T("Refresh"));
                         LinuxGtkInterop.gtk_widget_set_sensitive(_refreshButton, true);
                     });
                 }
@@ -314,7 +315,7 @@ internal sealed class LinuxDevicePicker : IDevicePicker
                             return;
                         }
 
-                        LinuxGtkInterop.gtk_button_set_label(_refreshButton, "Refresh");
+                        LinuxGtkInterop.gtk_button_set_label(_refreshButton, T("Refresh"));
                         LinuxGtkInterop.gtk_widget_set_sensitive(_refreshButton, true);
                     });
                 }

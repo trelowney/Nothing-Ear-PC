@@ -85,6 +85,34 @@ public sealed class BlueZTransport : IBluetoothSerialTransport, IAsyncDisposable
         }
     }
 
+    /// <summary>Whether sound goes to these headphones as LDAC right now.</summary>
+    public async Task<bool> UsesLdacAsync(string? bluetoothAddress)
+    {
+        if (string.IsNullOrWhiteSpace(bluetoothAddress))
+        {
+            return false;
+        }
+        try
+        {
+            var conn = await EnsureSystemConnectionAsync().ConfigureAwait(false);
+            var objects = await conn.CreateProxy<IObjectManager>(_serviceName, ObjectPath.Root).GetManagedObjectsAsync().ConfigureAwait(false);
+            string device = "/dev_" + bluetoothAddress.Trim().Replace(':', '_');
+            return objects.Any(o =>
+                o.Key.ToString().Contains(device, StringComparison.OrdinalIgnoreCase) &&
+                o.Value.TryGetValue("org.bluez.MediaTransport1", out var transport) &&
+                transport.TryGetValue("Codec", out var codec) && transport.TryGetValue("Configuration", out var configuration) &&
+                IsLdac(codec, configuration));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>LDAC is a vendor codec (0xFF) with the id of Sony, 0x012D, and codec id 0x00AA.</summary>
+    internal static bool IsLdac(object codec, object configuration) =>
+        codec is byte and 0xFF && configuration is byte[] bytes && bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x2D, 0x01, 0, 0, 0xAA, 0]);
+
     public async Task<IReadOnlyList<BlueZAdapterInfo>> GetAdaptersAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

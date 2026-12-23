@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using EarPC.Bluetooth;
 using EarPC.Linux.App.Interop;
 using EarPC.Linux.Bluetooth.DBus;
 using Tmds.DBus;
@@ -242,7 +243,7 @@ public sealed class StatusNotifierItemTrayService : IAsyncDisposable
 
     public void UpdateStatus(string statusSummary)
     {
-        var summary = string.IsNullOrWhiteSpace(statusSummary) ? "Disconnected" : statusSummary.Trim();
+        var summary = string.IsNullOrWhiteSpace(statusSummary) ? UiText.T("Disconnected") : statusSummary.Trim();
         lock (_stateLock)
         {
             _sniObject.Props.ToolTip = (string.Empty, _sniObject.Props.IconPixmap, "Nothing Ear (PC)", summary);
@@ -566,10 +567,10 @@ public sealed class StatusNotifierItemTrayService : IAsyncDisposable
                 MenuIdRoot => new Dictionary<string, object> { ["children-display"] = "submenu" },
                 MenuIdStatus => new Dictionary<string, object> { ["label"] = _statusLabel, ["enabled"] = false },
                 MenuIdSep1 or MenuIdSep2 => new Dictionary<string, object> { ["type"] = "separator" },
-                MenuIdFlyout => new Dictionary<string, object> { ["label"] = "Open Tray Panel", ["enabled"] = true },
-                MenuIdOpenApp => new Dictionary<string, object> { ["label"] = "Show Nothing Ear (PC)", ["enabled"] = true },
-                MenuIdBluetooth => new Dictionary<string, object> { ["label"] = "Bluetooth Settings", ["enabled"] = true },
-                MenuIdQuit => new Dictionary<string, object> { ["label"] = "Quit Nothing Ear (PC)", ["enabled"] = true },
+                MenuIdFlyout => new Dictionary<string, object> { ["label"] = LocalizationService.Get("tray_open_panel", UiText.LanguageSetting), ["enabled"] = true },
+                MenuIdOpenApp => new Dictionary<string, object> { ["label"] = LocalizationService.Get("tray_show_app", UiText.LanguageSetting), ["enabled"] = true },
+                MenuIdBluetooth => new Dictionary<string, object> { ["label"] = LocalizationService.Get("tray_bluetooth_settings", UiText.LanguageSetting), ["enabled"] = true },
+                MenuIdQuit => new Dictionary<string, object> { ["label"] = LocalizationService.Get("tray_quit", UiText.LanguageSetting), ["enabled"] = true },
                 _ => new Dictionary<string, object>()
             };
         }

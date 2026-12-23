@@ -1,4 +1,4 @@
-namespace EarPC.Linux.Bluetooth;
+namespace EarPC.Bluetooth;
 
 /// <summary>
 /// Edge-trigger, manual-disconnect suppression, and cooldown state machine for background
@@ -66,6 +66,15 @@ public sealed class AutoConnectStateTracker
             {
                 _cooldowns[bluetoothAddress.Trim()] = _utcNow();
             }
+        }
+    }
+
+    /// <summary>Allows the next attempt at once; the waiting time is only for repeated failures.</summary>
+    public void ClearCooldowns()
+    {
+        lock (_sync)
+        {
+            _cooldowns.Clear();
         }
     }
 

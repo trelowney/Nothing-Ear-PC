@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Nothing Ear (PC)</title>
+<style>
+:root { --bg:#0f0f13; --card:#18181f; --line:#2b2b36; --text:#f4f4f6; --muted:#a0a0ab; --field:#101015; --btn:#22222b; --on:#f4f4f5; --on-text:#09090b; --red:#d71921; --green:#4ade80; }
+[data-theme="light"] { --bg:#f5f6f9; --card:#fff; --line:#dcdee7; --text:#111114; --muted:#5f606b; --field:#f7f7fa; --btn:#eeeff4; --on:#18181b; --on-text:#fff; --green:#15803d; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; }
+body { background:var(--bg); color:var(--text); font:13px/1.4 system-ui,-apple-system,"Segoe UI",Cantarell,Ubuntu,sans-serif; user-select:none; -webkit-user-select:none; cursor:default; }
+.view { display:none; height:100%; flex-direction:column; padding:16px 18px; gap:12px; }
+.view.active { display:flex; }
+h1 { font:700 13px ui-monospace,Menlo,Consolas,monospace; letter-spacing:.6px; margin:0; }
+h2 { font-size:11px; letter-spacing:.5px; margin:0 0 10px; color:var(--muted); }
+.row { display:flex; align-items:center; gap:8px; }
+.grow { flex:1; min-width:0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+.hint { color:var(--muted); font-size:12px; margin:0; }
+button { font:600 12px inherit; font-family:inherit; color:var(--text); background:var(--btn); border:1px solid var(--line); border-radius:999px; padding:6px 13px; }
+button:hover:not(:disabled) { border-color:var(--muted); }
+button:disabled { opacity:.4; }
+button.on,button.primary { background:var(--on); color:var(--on-text); border-color:var(--on); }
+button:focus-visible,input:focus-visible,select:focus-visible,li:focus-visible { outline:2px solid var(--red); outline-offset:1px; }
+input[type=text],select { width:100%; font:inherit; color:var(--text); background:var(--field); border:1px solid var(--line); border-radius:8px; padding:7px 9px; user-select:text; -webkit-user-select:text; }
+select { -webkit-appearance:none; appearance:none; }
+label.field { display:block; color:var(--muted); font-size:12px; margin-bottom:10px; }
+label.field > input, label.field > select { margin-top:4px; }
+.switch { display:flex; align-items:center; gap:10px; padding:5px 0; }
+.switch input { -webkit-appearance:none; appearance:none; flex:none; width:36px; height:20px; border-radius:999px; background:var(--line); position:relative; margin:0; transition:background .15s; }
+.switch input::after { content:""; position:absolute; left:3px; top:3px; width:14px; height:14px; border-radius:50%; background:var(--card); transition:transform .15s; }
+.switch input:checked { background:var(--on); }
+.switch input:checked::after { transform:translateX(16px); }
+.split { display:flex; gap:14px; flex:1; min-height:0; }
+.side { width:230px; flex:none; display:flex; flex-direction:column; gap:8px; }
+.main { flex:1; min-width:0; overflow:auto; }
+ul { list-style:none; margin:0; padding:4px; flex:1; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+li { padding:8px 10px; border-radius:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+li.on { background:var(--btn); box-shadow:inset 3px 0 0 var(--red); }
+.wrap { display:flex; flex-wrap:wrap; gap:6px; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+.bands { display:grid; grid-template-columns:repeat(8,1fr); height:240px; margin:6px 0 14px; }
+.band { display:flex; flex-direction:column; align-items:center; font-size:11px; }
+.band span { color:var(--muted); }
+.band .track { position:relative; flex:1; width:24px; margin:8px 0; }
+.band .track::before { content:""; position:absolute; left:10px; top:0; bottom:0; width:4px; border-radius:2px; background:var(--line); }
+.band .knob { position:absolute; left:4px; width:16px; height:16px; margin-top:-8px; border-radius:50%; background:var(--on); }
+.band .track:focus-visible { outline:2px solid var(--red); border-radius:8px; }
+.shortcut { display:grid; grid-template-columns:1fr 220px; align-items:center; gap:12px; padding:4px 0; max-width:620px; }
+.status { color:var(--muted); }
+.empty { margin:60px auto; text-align:center; }
+.link { background:none; border:0; padding:0; color:var(--muted); text-decoration:underline; font-weight:400; }
+code { font:11px ui-monospace,Menlo,Consolas,monospace; user-select:text; -webkit-user-select:text; }
+pre { margin:0; flex:1; overflow:auto; font:11px/1.5 ui-monospace,Menlo,Consolas,monospace; background:var(--field); border:1px solid var(--line); border-radius:10px; padding:10px; white-space:pre-wrap; user-select:text; -webkit-user-select:text; }
+#panel { padding:14px; gap:10px; overflow:auto; }
+#panel .seg { display:flex; gap:6px; } #panel .seg button { flex:1; padding:7px 4px; border-radius:10px; }
+.bat { flex:1; text-align:center; } .bat b { display:block; font-size:15px; }
+.bat i { display:block; height:4px; border-radius:2px; background:var(--line); margin-top:4px; overflow:hidden; } .bat i::after { content:""; display:block; height:100%; width:var(--p,0%); background:var(--green); }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<section class="view" id="profiles">
+  <div class="row"><h1 class="grow">PROFILES &amp; SHORTCUTS</h1>
+    <div class="row" id="tabs"><button data-tab="programs">Programs</button><button data-tab="eq">Saved EQ</button><button data-tab="shortcuts">Shortcuts</button></div></div>
+
+  <div data-page="programs" class="split" style="flex-direction:column">
+    <div><label class="switch"><input type="checkbox" id="profilesEnabled"><span>Switch headphone settings by program</span></label>
+      <p class="hint">The first matching profile in the list wins. Your previous settings return when no profile matches.</p>
+      <p class="hint" id="windowHint" hidden>Wayland does not reveal which window is active. Profiles for an active window apply while the program is running.</p></div>
+    <div class="split">
+      <div class="side"><div class="wrap"><button id="newProfile">New</button><button id="deleteProfile">Delete</button><button id="up" title="Move up">▲</button><button id="down" title="Move down">▼</button></div><ul id="profileList"></ul></div>
+      <div class="main"><p class="hint empty" id="noProfile">Create a profile to get started.</p>
+        <div id="profileEditor">
+          <label class="switch"><input type="checkbox" id="pEnabled"><span>Enabled</span></label>
+          <label class="field"><span>Name</span><input type="text" id="pName" maxlength="60"></label>
+          <label class="field"><span>Program (separate several with commas)</span><input type="text" id="pPrograms"></label>
+          <label class="field"><span>Add running program…</span><select id="pRunning"></select></label>
+          <div class="two">
+            <label class="field"><span>Use when</span><select id="pTrigger"></select></label>
+            <label class="field"><span>Noise Control</span><select id="pAnc"></select></label>
+            <label class="field"><span>Equalizer</span><select id="pEq"></select></label>
+            <label class="field"><span>Bass</span><select id="pBass"></select></label>
+            <label class="field"><span>Low latency</span><select id="pLatency"></select></label>
+          </div></div></div></div>
+  </div>
+
+  <div data-page="eq" class="split">
+    <div class="side"><div class="wrap"><button id="newEq">New</button><button id="deleteEq">Delete</button><button id="importEq">Import…</button><button id="exportEq">Export all…</button></div><ul id="eqList"></ul></div>
+    <div class="main"><p class="hint empty" id="noEq">Create a profile to get started.</p>
+      <div id="eqEditor"><label class="field"><span>Name</span><input type="text" id="eqName" maxlength="60"></label>
+        <div class="bands" id="bands"></div>
+        <div class="row"><button id="tryEq">Try on headphones</button><button id="readEq">Read from headphones</button></div></div></div>
+  </div>
+
+  <div data-page="shortcuts" class="main">
+    <label class="switch"><input type="checkbox" id="hotkeysEnabled"><span>Enable keyboard shortcuts</span></label>
+    <p class="hint" id="shortcutHint">Click a field and press the shortcut. Delete removes it.</p>
+    <p class="hint" id="noShortcuts" hidden>Wayland does not let apps register shortcuts. Add these commands as custom shortcuts in your system's keyboard settings.</p>
+    <div id="shortcutRows" style="margin:12px 0"></div>
+    <button id="restoreShortcuts">Restore defaults</button>
+  </div>
+
+  <div class="row"><span class="status grow" id="status"></span><button data-close>Cancel</button><button class="primary" id="saveProfiles">Save &amp; Close</button></div>
+</section>
+
+<section class="view" id="settings">
+  <div class="row"><h1 class="grow">SETTINGS &amp; DIAGNOSTICS</h1><button class="link" data-act="openProject">trelowney edition · GitHub</button></div>
+  <div class="split">
+    <div style="width:350px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:10px">
+      <div class="card"><h2>APPEARANCE</h2>
+        <div class="row" id="themes"><button data-theme-choice="system">System</button><button data-theme-choice="dark">Dark</button><button data-theme-choice="light">Light</button></div>
+        <label class="field" style="margin:12px 0 0"><span>Language</span><select id="language"></select></label>
+        <p class="hint" style="margin-top:6px">The new language is used after the app restarts.</p></div>
+      <div class="card"><h2>BEHAVIOR</h2>
+        <label class="switch"><input type="checkbox" data-set="startWithWindows"><span>Start automatically at login</span></label>
+        <label class="switch"><input type="checkbox" data-set="autoConnectRemembered"><span>Auto-connect remembered earbuds</span></label>
+        <label class="switch"><input type="checkbox" data-set="closeToTray"><span>Keep running after the window is closed</span></label>
+        <label class="switch"><input type="checkbox" data-set="personalSoundGuardEnabled"><span>Keep personal sound profile on</span></label>
+        <label class="switch"><input type="checkbox" data-set="lowBatteryAlertsEnabled"><span>Notify on low battery</span></label>
+        <label class="switch"><input type="checkbox" data-set="checkForUpdates"><span>Check GitHub for updates on startup</span></label></div>
+      <div class="card"><h2>DATA &amp; DEVICE</h2><p class="hint" id="about"></p>
+        <div class="wrap" style="margin-top:10px"><button data-act="checkUpdates">Check Updates</button><button data-act="openDataFolder">Open Data Folder</button><button data-act="forgetDevices" id="forget">Forget Device</button></div></div>
+    </div>
+    <div class="card grow" style="display:flex;flex-direction:column;gap:10px"><div class="row"><h2 class="grow" style="margin:0">BLUETOOTH CONSOLE</h2><button data-act="refreshLog">Refresh</button><button data-act="copyLog">Copy</button><button data-act="clearLog">Clear</button></div><pre id="log"></pre></div>
+  </div>
+  <div class="row"><span class="status grow" id="settingsStatus"></span><button data-close>Cancel</button><button class="primary" id="saveSettings">Save &amp; Close</button></div>
+</section>
+
+<section class="view" id="panel">
+  <div class="row"><div class="grow"><b id="pnName">Nothing Ear (PC)</b><p class="hint" id="pnSub">Disconnected</p></div><button data-act="openApp">Open App</button></div>
+  <div class="card" id="pnOff"><p class="hint" style="margin-bottom:10px">No Nothing or CMF device active</p><button class="primary" data-act="connect">Connect Device</button></div>
+  <div id="pnOn" style="display:flex;flex-direction:column;gap:10px">
+    <div class="card row" id="pnBat"></div>
+    <div class="card" id="pnAncCard"><h2>Noise Control</h2><div class="seg" id="pnAnc"></div><div class="seg" id="pnStrength" style="margin-top:6px"></div></div>
+    <div class="card" id="pnBassCard"><h2>Bass Enhance</h2><div class="seg" id="pnBass"></div></div>
+    <div class="card" id="pnEqCard"><h2>Equalizer</h2><select id="pnEq"></select></div>
+    <div class="card" id="pnQuick"><h2>Quick Settings</h2></div>
+  </div>
+  <div class="row"><button class="link grow" style="text-align:left" data-act="openProject" id="pnEdition">trelowney edition</button><button data-act="toggleTheme">Theme</button><button data-act="openSettings">Settings</button><button data-act="quit">Quit</button></div>
+</section>
+<script src="/companion.js"></script>
+</body>
+</html>

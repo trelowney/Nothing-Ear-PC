@@ -8,10 +8,11 @@ using EarPC.Linux.App.Interop;
 using EarPC.Linux.App.Tray;
 using EarPC.Linux.Bluetooth;
 using EarPC.Linux.Core;
+using static EarPC.Bluetooth.UiText;
 
 namespace EarPC.Linux.App;
 
-internal sealed class LinuxMainWindow
+internal sealed partial class LinuxMainWindow
 {
     private const string CustomScheme = LinuxVirtualAssetRouter.CustomScheme;
     private const string StartUrl = LinuxVirtualAssetRouter.CustomOrigin + "/index.html";
@@ -33,12 +34,21 @@ internal sealed class LinuxMainWindow
     private readonly bool _useMockTransport;
     private readonly bool _startInTray;
 
+    private readonly LinuxSystemTheme _systemTheme = new();
     private AppSettings _settings = new();
+    private HeadphoneAutomation? _automation;
+    private CompanionPage? _companionPage;
+    private LinuxCompanionWindow? _companionWindow;
+    private X11Session? _x11;
+    private LinuxWindowPlacement? _placement;
+    private DateTime _nextUpdateCheckUtc = DateTime.UtcNow.AddSeconds(5);
+    private bool _updateOffered;
+    private bool _exitRestoreDone;
     private SerialBridgeHost? _serialBridge;
     private BlueZTransport? _blueZTransport;
     private IAsyncDisposable? _transportDisposable;
     private MockNothingBluetoothTransport? _mockTransport;
-    private BlueZConnectionMonitor? _connectionMonitor;
+    private RememberedConnectionMonitor? _connectionMonitor;
     private StatusNotifierItemTrayService? _trayService;
     private LinuxTrayFlyoutWindow? _flyoutWindow;
     private FlyoutState _latestFlyoutState = FlyoutState.Disconnected;
@@ -54,6 +64,8 @@ internal sealed class LinuxMainWindow
     private IntPtr _contextLabel;
     private IntPtr _batteryLabel;
     private IntPtr _themeButton;
+    private IntPtr _versionButton;
+    private IntPtr _homeButton;
     private IntPtr _cssProvider;
     private IntPtr _webContext;
     private IntPtr _webView;
@@ -111,6 +123,22 @@ internal sealed class LinuxMainWindow
         _appEnv.EnsureDirectoriesExist();
         _diagnostics.AttachLogDirectory(_appEnv.LogsDirectory);
         _settings = AppSettingsStore.Load(_appEnv);
+        var automatedTest = _smokeTestMode || _mockBtTestMode;
+        UiText.Initialize(automatedTest ? "en" : _settings.Language);
+        AppSettings.SystemUsesLightTheme = () => _systemTheme.UsesLight;
+        if (!automatedTest)
+        {
+            // Off the GTK thread, and not for long: a missing portal must not hold up the start.
+            Task.Run(() => _systemTheme.ConnectAsync()).Wait(TimeSpan.FromMilliseconds(800));
+            _systemTheme.Changed += () => MarshalToGtk(() =>
+            {
+                if (_settings.FollowsSystemTheme)
+                {
+                    ApplyTheme(null, persist: false, pushToWeb: true);
+                }
+            });
+        }
+        InitializeAutomation();
 
         LoadWindowIcons();
         BuildCssProvider();
@@ -118,7 +146,7 @@ internal sealed class LinuxMainWindow
         BuildSerialBridge();
         BuildGtkWindow();
         InitializeTrayAndAutoConnect();
-        ApplyTheme(_settings.Theme, persist: false, pushToWeb: false);
+        ApplyTheme(null, persist: false, pushToWeb: false);
 
         if (_smokeTestMode || _mockBtTestMode)
         {
@@ -146,6 +174,7 @@ internal sealed class LinuxMainWindow
         }
 
         LinuxGtkInterop.webkit_web_view_load_uri(_webView, StartUrl);
+        _placement?.Start();
 
         LinuxGtkInterop.gtk_main();
 
@@ -253,18 +282,15 @@ internal sealed class LinuxMainWindow
         _flyoutWindow.OpenSettingsRequested += () => MarshalToGtk(OpenSettingsDialog);
         _flyoutWindow.ThemeToggleRequested += () => MarshalToGtk(() =>
         {
-            var nextTheme = LinuxDesktopBridgeHelpers.NormalizeTheme(_settings.Theme) == "dark" ? "light" : "dark";
+            var nextTheme = _settings.IsLightTheme ? "dark" : "light";
             ApplyTheme(nextTheme, persist: true, pushToWeb: true);
         });
+        _flyoutWindow.ProjectPageRequested += () => OpenExternalUrl(UpdateChecker.RepositoryUrl);
         _flyoutWindow.QuitRequested += () => MarshalToGtk(ForceExit);
 
         _trayService = new StatusNotifierItemTrayService();
         _trayService.ActivateRequested += () => MarshalToGtk(() => _flyoutWindow?.ToggleNearCursor(_settings.IsLightTheme));
 
-        if (_settings.CheckForUpdates)
-        {
-            _ = Task.Run(CheckForUpdatesOnStartupAsync);
-        }
         _trayService.OpenWindowRequested += () => MarshalToGtk(RestoreFromTray);
         _trayService.BluetoothSettingsRequested += () => MarshalToGtk(OpenBluetoothSettings);
         _trayService.QuitRequested += () => MarshalToGtk(ForceExit);
@@ -286,61 +312,100 @@ internal sealed class LinuxMainWindow
             }
         });
 
+        _x11 = X11Session.TryOpen();
+        if (_x11 is not null)
+        {
+            _x11.ActionRequested += action => _ = RunShortcutActionAsync(action);
+            ApplyShortcuts();
+        }
+        var tick = PinDelegate<LinuxGtkInterop.SourceFunc>(_ =>
+        {
+            OnEverySecond();
+            return _isShuttingDown ? 0 : 1;
+        });
+        LinuxGtkInterop.g_timeout_add(1000, tick, IntPtr.Zero);
+
         if (_serialBridge is not null)
         {
-            _connectionMonitor = new BlueZConnectionMonitor(
+            _connectionMonitor = new RememberedConnectionMonitor(
                 _serialBridge,
                 () => _settings,
                 () => _isOnHomeHub && !_forceExit,
-                (choice, remembered) =>
-                {
-                    if (_isShuttingDown)
-                    {
-                        return Task.CompletedTask;
-                    }
-                    var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    lock (_idleLock)
-                    {
-                        _pendingIdleTcs.Add(tcs);
-                    }
-                    MarshalToGtk(() =>
-                    {
-                        try
-                        {
-                            if (_isShuttingDown || !_isOnHomeHub || _serialBridge is null || _serialBridge.HasOpenPorts || _webView == IntPtr.Zero)
-                            {
-                                return;
-                            }
-
-                            _serialBridge.AuthorizeDeviceChoice(choice);
-                            var payloadJson = JsonSerializer.Serialize(new
-                            {
-                                bluetoothAddress = choice.BluetoothAddress,
-                                deviceName = string.IsNullOrWhiteSpace(choice.DeviceName) ? remembered.DeviceName : choice.DeviceName,
-                                sku = remembered.Sku,
-                                modelJson = remembered.ModelJson
-                            });
-                            EvaluateJavaScript($"window.earDesktopAutoConnect?.({payloadJson});");
-                        }
-                        finally
-                        {
-                            lock (_idleLock)
-                            {
-                                _pendingIdleTcs.Remove(tcs);
-                            }
-                            tcs.TrySetResult();
-                        }
-                    }, onDropped: () =>
-                    {
-                        lock (_idleLock)
-                        {
-                            _pendingIdleTcs.Remove(tcs);
-                        }
-                        tcs.TrySetResult();
-                    });
-                    return tcs.Task;
-                });
+                OpenRememberedAsync,
+                status => MarshalToGtk(() => EvaluateJavaScript($"window.earRememberedStatus?.({JsonSerializer.Serialize(status)});")),
+                () => _isOnHomeHub && !_forceExit);
             _connectionMonitor.Start();
+        }
+    }
+
+    private Task OpenRememberedAsync(BluetoothDeviceChoice choice, RememberedBluetoothDevice remembered)
+    {
+        if (_isShuttingDown)
+        {
+            return Task.CompletedTask;
+        }
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_idleLock)
+        {
+            _pendingIdleTcs.Add(tcs);
+        }
+        MarshalToGtk(() =>
+        {
+            try
+            {
+                if (_isShuttingDown || !_isOnHomeHub || _serialBridge is null || _serialBridge.HasOpenPorts || _webView == IntPtr.Zero)
+                {
+                    return;
+                }
+
+                _serialBridge.AuthorizeDeviceChoice(choice);
+                var payloadJson = JsonSerializer.Serialize(new
+                {
+                    bluetoothAddress = choice.BluetoothAddress,
+                    deviceName = string.IsNullOrWhiteSpace(choice.DeviceName) ? remembered.DeviceName : choice.DeviceName,
+                    sku = remembered.Sku,
+                    modelJson = remembered.ModelJson
+                });
+                EvaluateJavaScript($"window.earDesktopAutoConnect?.({payloadJson});");
+            }
+            finally
+            {
+                lock (_idleLock)
+                {
+                    _pendingIdleTcs.Remove(tcs);
+                }
+                tcs.TrySetResult();
+            }
+        }, onDropped: () =>
+        {
+            lock (_idleLock)
+            {
+                _pendingIdleTcs.Remove(tcs);
+            }
+            tcs.TrySetResult();
+        });
+        return tcs.Task;
+    }
+
+    private async Task ConnectRememberedAsync(string? address)
+    {
+        var remembered = _settings.RememberedDevices.FirstOrDefault(d =>
+            string.Equals(d.BluetoothAddress, address, StringComparison.OrdinalIgnoreCase));
+        if (remembered is null || _serialBridge is null)
+        {
+            return;
+        }
+        try
+        {
+            var choice = await _serialBridge.FindConnectedDeviceChoiceAsync(remembered.BluetoothAddress).ConfigureAwait(false);
+            if (choice is not null)
+            {
+                await OpenRememberedAsync(choice, remembered).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.Record("ERR", "connect", ex.Message);
         }
     }
 
@@ -351,13 +416,30 @@ internal sealed class LinuxMainWindow
             return;
         }
 
-        LinuxGtkInterop.gtk_widget_show(_window);
+        if (!LinuxGtkInterop.gtk_widget_get_visible(_window))
+        {
+            LinuxGtkInterop.gtk_widget_show(_window);
+            _placement?.Restore();
+        }
         LinuxGtkInterop.gtk_window_present(_window);
     }
 
-    private void ForceExit()
+    private async void ForceExit()
     {
+        if (!_exitRestoreDone)
+        {
+            // Hand back settings changed by a program profile before the connection closes.
+            _exitRestoreDone = true;
+            if (_automation is not null && await _automation.RestoreBeforeExitAsync())
+            {
+                await Task.Delay(700).ConfigureAwait(false);
+                MarshalToGtk(ForceExit);
+                return;
+            }
+        }
+        SavePlacement();
         _forceExit = true;
+        _companionWindow?.Close();
         _flyoutWindow?.Destroy();
         if (_window != IntPtr.Zero)
         {
@@ -377,9 +459,14 @@ internal sealed class LinuxMainWindow
         LinuxGtkInterop.gtk_window_set_default_size(_window, 1060, 780);
         LinuxGtkInterop.gtk_widget_set_size_request(_window, 760, 560);
         LinuxGtkInterop.gtk_window_set_position(_window, LinuxGtkInterop.GtkWindowPositionCenter);
+        if (!_smokeTestMode && !_mockBtTestMode)
+        {
+            _placement = new LinuxWindowPlacement(_window, _settings.MainWindowBounds);
+        }
 
         var deleteCb = PinDelegate<LinuxGtkInterop.DeleteEventCallback>((_, _, _) =>
         {
+            SavePlacement();
             if (!_forceExit && !_smokeTestMode && !_mockBtTestMode &&
                 _settings.CloseToTray && (_trayService?.IsTrayHostAvailable ?? false))
             {
@@ -449,19 +536,19 @@ internal sealed class LinuxMainWindow
         AddCssClass(titleLabel, "ear-title");
         LinuxGtkInterop.gtk_box_pack_start(leftBox, titleLabel, false, false, 0);
 
-        var badgeText = _appEnv.IsPortable ? "PORTABLE" : "LINUX";
+        var editionButton = AddHeaderButton(leftBox, "trelowney", T("Open the trelowney edition on GitHub"), () => OpenExternalUrl(UpdateChecker.RepositoryUrl));
+        AddCssClass(editionButton, "ear-edition-btn");
+
+        var badgeText = _appEnv.IsPortable ? T("PORTABLE") : "LINUX";
         var badgeLabel = LinuxGtkInterop.gtk_label_new(badgeText);
         LinuxGtkInterop.gtk_widget_set_valign(badgeLabel, LinuxGtkInterop.GtkAlignCenter);
         AddCssClass(badgeLabel, "ear-badge");
         AddCssClass(badgeLabel, "ear-mode-pill");
         LinuxGtkInterop.gtk_box_pack_start(leftBox, badgeLabel, false, false, 0);
 
-        var versionLabel = LinuxGtkInterop.gtk_label_new($"v{LinuxDesktopBridgeHelpers.GetAppVersion()}");
-        LinuxGtkInterop.gtk_widget_set_valign(versionLabel, LinuxGtkInterop.GtkAlignCenter);
-        AddCssClass(versionLabel, "ear-badge");
-        LinuxGtkInterop.gtk_box_pack_start(leftBox, versionLabel, false, false, 0);
+        _versionButton = AddHeaderButton(leftBox, $"v{LinuxDesktopBridgeHelpers.GetAppVersion()}", T("Check for updates"), () => _ = CheckForUpdatesNowAsync());
 
-        _contextLabel = LinuxGtkInterop.gtk_label_new("Connection Hub");
+        _contextLabel = LinuxGtkInterop.gtk_label_new(T("Connection Hub"));
         LinuxGtkInterop.gtk_widget_set_valign(_contextLabel, LinuxGtkInterop.GtkAlignCenter);
         AddCssClass(_contextLabel, "ear-badge");
         AddCssClass(_contextLabel, "ear-context-pill");
@@ -481,7 +568,7 @@ internal sealed class LinuxMainWindow
         // Right: Navigation & utility actions
         var rightBox = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 6);
         LinuxGtkInterop.gtk_widget_set_valign(rightBox, LinuxGtkInterop.GtkAlignCenter);
-        AddHeaderButton(rightBox, "Home", "Return to Device Hub", () =>
+        _homeButton = AddHeaderButton(rightBox, T("Home"), T("Return to Connection Hub"), () =>
         {
             var activeAddr = Volatile.Read(ref _activeBluetoothAddress);
             if (!string.IsNullOrWhiteSpace(activeAddr))
@@ -490,28 +577,30 @@ internal sealed class LinuxMainWindow
             }
             LinuxGtkInterop.webkit_web_view_load_uri(_webView, StartUrl);
         });
-        AddHeaderButton(rightBox, "Bluetooth", "Open Linux Bluetooth Settings", OpenBluetoothSettings);
-        AddHeaderButton(rightBox, "Reload", "Reload UI", () =>
+        AddHeaderButton(rightBox, T("Bluetooth"), T("Open Linux Bluetooth Settings"), OpenBluetoothSettings);
+        AddHeaderButton(rightBox, T("Reload"), T("Reload UI"), () =>
         {
             LinuxGtkInterop.webkit_web_view_reload(_webView);
         });
 
-        _themeButton = AddHeaderButton(rightBox, "Light", "Toggle Light / Dark theme", () =>
+        _themeButton = AddHeaderButton(rightBox, T("Light"), T("Toggle Light / Dark theme"), () =>
         {
-            var nextTheme = LinuxDesktopBridgeHelpers.NormalizeTheme(_settings.Theme) == "dark" ? "light" : "dark";
+            var nextTheme = _settings.IsLightTheme ? "dark" : "light";
             ApplyTheme(nextTheme, persist: true, pushToWeb: true);
         });
 
-        AddHeaderButton(rightBox, "Flyout", "Open Quick Control Tray Flyout", () =>
+        AddHeaderButton(rightBox, T("Profiles"), T("Program profiles, saved EQ and keyboard shortcuts"), () => OpenCompanion("profiles"));
+
+        AddHeaderButton(rightBox, T("Panel"), T("Open Quick Control Tray Flyout"), () =>
         {
             _flyoutWindow?.ToggleNearCursor(_settings.IsLightTheme);
         });
 
-        AddHeaderButton(rightBox, "Settings", "Application Settings & Diagnostics", OpenSettingsDialog);
+        AddHeaderButton(rightBox, T("Settings"), T("Application Settings & Diagnostics"), OpenSettingsDialog);
 
         if (_debugMode)
         {
-            AddHeaderButton(rightBox, "DevTools", "Open WebKit Inspector", () =>
+            AddHeaderButton(rightBox, T("DevTools"), T("Open WebKit Inspector"), () =>
             {
                 var inspector = LinuxGtkInterop.webkit_web_view_get_inspector(_webView);
                 if (inspector != IntPtr.Zero)
@@ -574,6 +663,7 @@ internal sealed class LinuxMainWindow
         if (settings != IntPtr.Zero)
         {
             LinuxGtkInterop.webkit_settings_set_enable_developer_extras(settings, _debugMode);
+            LinuxGtkInterop.KeepTimersRunningWhileHidden(settings);
             if (Program.ShouldUseSoftwareWebKitCompositing())
             {
                 LinuxGtkInterop.webkit_settings_set_hardware_acceleration_policy(
@@ -595,9 +685,14 @@ internal sealed class LinuxMainWindow
 
             var bootstrapScript = LinuxDesktopBridgeHelpers.BuildStartupBootstrapScript(
                 shimSource,
-                _settings.Theme,
+                ThemeName,
                 _settings.RememberedDevices,
                 serialPolyfillSource);
+
+            if (UiText.Strings.Count > 0 && _assetRouter.TryGetEmbeddedResource("desktop-ui/ear-i18n.js", out var i18nBytes))
+            {
+                bootstrapScript += $"\nwindow.__earStrings = {JsonSerializer.Serialize(UiText.Strings)};\n{Encoding.UTF8.GetString(i18nBytes)}";
+            }
 
             var userScript = LinuxGtkInterop.webkit_user_script_new(
                 bootstrapScript,
@@ -746,28 +841,7 @@ internal sealed class LinuxMainWindow
 
     private void HandleScriptMessageReceived(IntPtr manager, IntPtr jsResult, IntPtr userData)
     {
-        var jscValue = LinuxGtkInterop.webkit_javascript_result_get_js_value(jsResult);
-        if (jscValue == IntPtr.Zero)
-        {
-            return;
-        }
-
-        var strPtr = LinuxGtkInterop.jsc_value_to_string(jscValue);
-        if (strPtr == IntPtr.Zero)
-        {
-            return;
-        }
-
-        string rawJson;
-        try
-        {
-            rawJson = Marshal.PtrToStringUTF8(strPtr) ?? string.Empty;
-        }
-        finally
-        {
-            LinuxGtkInterop.g_free(strPtr);
-        }
-
+        var rawJson = LinuxGtkInterop.ReadScriptMessage(jsResult) ?? string.Empty;
         if (string.IsNullOrWhiteSpace(rawJson))
         {
             return;
@@ -853,10 +927,19 @@ internal sealed class LinuxMainWindow
                         if (parsed is not null)
                         {
                             _latestFlyoutState = parsed;
+                            _automation?.UpdateState(parsed);
                             _flyoutWindow?.UpdateState(parsed);
                             CheckLowBatteryAlerts(parsed);
                         }
                     }
+                    break;
+                case "personalSound":
+                    _ = ReportPersonalSoundAsync(
+                        doc.RootElement.GetProperty("source").GetString() == "user",
+                        doc.RootElement.GetProperty("enabled").GetBoolean());
+                    break;
+                case "connectRemembered":
+                    _ = ConnectRememberedAsync(doc.RootElement.GetProperty("bluetoothAddress").GetString());
                     break;
                 case "showMainWindow":
                     RestoreFromTray();
@@ -876,7 +959,7 @@ internal sealed class LinuxMainWindow
                     {
                         type = "hostState",
                         platform = "linux",
-                        theme = _settings.Theme,
+                        theme = ThemeName,
                         rememberedDevices = _settings.RememberedDevices,
                         isPortable = _appEnv.IsPortable,
                         bluetoothSupported = true
@@ -911,11 +994,32 @@ internal sealed class LinuxMainWindow
                         tcs.TrySetResult(IpcResponse.Success("Quitting.", version: ver));
                         ForceExit();
                         return;
+                    case IpcCommandProtocol.CmdOpen:
+                        // The dialog runs its own loop, so answer first.
+                        tcs.TrySetResult(IpcResponse.Success($"Opened {request.Value}.", _latestFlyoutState, ver));
+                        RestoreFromTray();
+                        if (request.Value == "settings")
+                        {
+                            OpenSettingsDialog();
+                        }
+                        else
+                        {
+                            OpenCompanion("profiles");
+                        }
+                        return;
+                    case IpcCommandProtocol.CmdRun when request.Value == HotkeyActions.ToggleFlyout:
+                        _ = RunShortcutActionAsync(request.Value);
+                        tcs.TrySetResult(IpcResponse.Success("Toggled tray flyout.", _latestFlyoutState, ver));
+                        return;
                     default:
                         if (!_latestFlyoutState.IsConnected)
                         {
                             tcs.TrySetResult(IpcResponse.Fail("No device is currently connected."));
                             return;
+                        }
+                        if (request.Command.Equals(IpcCommandProtocol.CmdRun, StringComparison.OrdinalIgnoreCase))
+                        {
+                            _ = RunShortcutActionAsync(request.Value ?? "");
                         }
                         var cmd = IpcCommandProtocol.ToFlyoutCommand(request, _latestFlyoutState);
                         if (cmd is not null)
@@ -945,21 +1049,9 @@ internal sealed class LinuxMainWindow
         foreach (var alert in _lowBatteryMonitor.Evaluate(state, _settings.LowBatteryThreshold))
         {
             var title = LocalizationService.Get("low_battery_title", _settings.Language, alert.DeviceName);
-            var body = LocalizationService.Get("low_battery_body", _settings.Language, alert.Component, alert.Percent);
+            var body = LocalizationService.Get("low_battery_body", _settings.Language, T(alert.Component), alert.Percent);
             TrySendDesktopNotification(title, body, urgent: true);
             _diagnostics.Record("BAT", alert.Component, $"{alert.DeviceName} dropped to {alert.Percent}%");
-        }
-    }
-
-    private async Task CheckForUpdatesOnStartupAsync()
-    {
-        var current = LinuxDesktopBridgeHelpers.GetAppVersion();
-        var result = await UpdateChecker.CheckForUpdateAsync(current).ConfigureAwait(false);
-        if (result.Success && result.UpdateAvailable && result.LatestVersion is not null)
-        {
-            var msg = LocalizationService.Get("update_available", _settings.Language, result.LatestVersion);
-            _diagnostics.Record("UPD", "github", msg);
-            TrySendDesktopNotification("Nothing Ear (PC)", msg, urgent: false);
         }
     }
 
@@ -1058,7 +1150,7 @@ internal sealed class LinuxMainWindow
         }
 
         var traySummary = string.IsNullOrWhiteSpace(model)
-            ? "Connected"
+            ? T("Connected")
             : string.IsNullOrWhiteSpace(battery) ? model : $"{model} · {battery}";
         _trayService?.UpdateStatus(traySummary);
     }
@@ -1076,8 +1168,10 @@ internal sealed class LinuxMainWindow
         if (_isOnHomeHub)
         {
             _latestFlyoutState = FlyoutState.Disconnected;
+            _automation?.UpdateState(_latestFlyoutState);
+            LinuxGtkInterop.gtk_label_set_text(_contextLabel, T("Connection Hub"));
             _flyoutWindow?.UpdateState(_latestFlyoutState);
-            _trayService?.UpdateStatus("Disconnected");
+            _trayService?.UpdateStatus(T("Disconnected"));
             LinuxGtkInterop.gtk_widget_hide(_batteryLabel);
         }
 
@@ -1089,7 +1183,17 @@ internal sealed class LinuxMainWindow
             EvaluateJavaScript($"window.showHostConnectionError?.({msgJson});");
         }
 
-        EvaluateJavaScript(LinuxDesktopBridgeHelpers.BuildApplyThemeScript(_settings.Theme));
+        EvaluateJavaScript(LinuxDesktopBridgeHelpers.BuildApplyThemeScript(ThemeName));
+        if (_isOnHomeHub)
+        {
+            // The start script still has the list from when the app started.
+            EvaluateJavaScript($"window.__earRememberedDevices = {LinuxDesktopBridgeHelpers.SerializeRememberedDevices(_settings.RememberedDevices)};");
+            LinuxGtkInterop.gtk_widget_hide(_homeButton);
+        }
+        else
+        {
+            LinuxGtkInterop.gtk_widget_show(_homeButton);
+        }
 
         if (_mockBtTestMode)
         {
@@ -1366,10 +1470,16 @@ internal sealed class LinuxMainWindow
         LinuxGtkInterop.gtk_main_quit();
     }
 
+    private string ThemeName => _settings.IsLightTheme ? "light" : "dark";
+
+    /// <summary>Applies "system", "dark" or "light"; null applies the current setting again.</summary>
     private void ApplyTheme(string? requestedTheme, bool persist, bool pushToWeb)
     {
-        var normalized = LinuxDesktopBridgeHelpers.NormalizeTheme(requestedTheme);
-        _settings.Theme = normalized;
+        if (requestedTheme is not null)
+        {
+            _settings.Theme = requestedTheme.ToLowerInvariant() is "light" or "dark" ? requestedTheme.ToLowerInvariant() : "system";
+        }
+        var normalized = ThemeName;
         if (persist)
         {
             AppSettingsStore.Save(_appEnv, _settings);
@@ -1398,7 +1508,7 @@ internal sealed class LinuxMainWindow
 
             if (_themeButton != IntPtr.Zero)
             {
-                LinuxGtkInterop.gtk_button_set_label(_themeButton, isDark ? "Light" : "Dark");
+                LinuxGtkInterop.gtk_button_set_label(_themeButton, T(isDark ? "Light" : "Dark"));
             }
 
             var windowIcon = isDark ? _darkWindowPixbuf : _lightWindowPixbuf;
@@ -1416,6 +1526,7 @@ internal sealed class LinuxMainWindow
 
         _trayService?.SetTheme(normalized == "light");
         _flyoutWindow?.ApplyTheme(normalized == "light");
+        _companionWindow?.ApplyTheme(normalized == "light");
 
         if (pushToWeb)
         {
@@ -1684,6 +1795,10 @@ internal sealed class LinuxMainWindow
               background-color: #FEE2E2;
               color: #B91C1C;
               border-color: #FECACA;
+            }
+            button.ear-edition-btn label {
+              color: #D71921;
+              font-weight: 700;
             }
             label.ear-battery-pill,
             .ear-battery-pill {
@@ -2147,7 +2262,7 @@ internal sealed class LinuxMainWindow
             _settings,
             _diagnostics,
             _trayService?.IsTrayHostAvailable ?? false,
-            isLight => ApplyTheme(isLight ? "light" : "dark", persist: false, pushToWeb: true),
+            theme => ApplyTheme(theme, persist: false, pushToWeb: true),
             folderPath => TryStartDetached("xdg-open", [folderPath]),
             () =>
             {
@@ -2308,6 +2423,9 @@ internal sealed class LinuxMainWindow
         {
             tcs.TrySetResult();
         }
+
+        _x11?.Dispose();
+        _x11 = null;
 
         try
         {

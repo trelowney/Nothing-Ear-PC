@@ -37,6 +37,9 @@ internal static class LinuxGtkInterop
     public const int GtkDialogModal = 1;
     public const int GtkMessageInfo = 0;
     public const int GtkButtonsOk = 1;
+    public const int GtkButtonsYesNo = 4;
+    public const int GtkResponseAccept = -3;
+    public const int GtkResponseYes = -8;
     public const uint GdkWindowStateIconified = 1 << 1;
     public const uint GdkEventWindowStateMaskChanged = 1 << 1;
 
@@ -254,6 +257,118 @@ internal static class LinuxGtkInterop
     // ---------------------------------------------------------------------
     // GLib / GObject / GIO
     // ---------------------------------------------------------------------
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_window_get_size(IntPtr window, out int width, out int height);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_window_get_position(IntPtr window, out int x, out int y);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool gtk_window_is_maximized(IntPtr window);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_window_maximize(IntPtr window);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_window_resize(IntPtr window, int width, int height);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool gtk_widget_get_visible(IntPtr widget);
+
+    [DllImport(GdkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int gdk_display_get_n_monitors(IntPtr display);
+
+    [DllImport(GdkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr gdk_display_get_monitor(IntPtr display, int index);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr gtk_settings_get_default();
+
+    [DllImport(GObjectLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void g_object_get_property(IntPtr obj, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, IntPtr value);
+
+    [DllImport(GObjectLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr g_value_get_string(IntPtr value);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr gtk_file_chooser_native_new([MarshalAs(UnmanagedType.LPUTF8Str)] string title, IntPtr parent, int action, IntPtr accept, IntPtr cancel);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int gtk_native_dialog_run(IntPtr dialog);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr gtk_file_chooser_get_filename(IntPtr chooser);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_file_chooser_set_current_name(IntPtr chooser, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_file_chooser_set_do_overwrite_confirmation(IntPtr chooser, int confirm);
+
+    [DllImport(WebKitLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr webkit_settings_get_all_features();
+
+    [DllImport(WebKitLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nuint webkit_feature_list_get_length(IntPtr list);
+
+    [DllImport(WebKitLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr webkit_feature_list_get(IntPtr list, nuint index);
+
+    [DllImport(WebKitLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void webkit_feature_list_unref(IntPtr list);
+
+    [DllImport(WebKitLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr webkit_feature_get_identifier(IntPtr feature);
+
+    [DllImport(WebKitLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void webkit_settings_set_feature_enabled(IntPtr settings, IntPtr feature, int enabled);
+
+    /// <summary>Text of a message a page sent, or null.</summary>
+    public static string? ReadScriptMessage(IntPtr jsResult)
+    {
+        var value = webkit_javascript_result_get_js_value(jsResult);
+        var text = value == IntPtr.Zero ? IntPtr.Zero : jsc_value_to_string(value);
+        if (text == IntPtr.Zero)
+        {
+            return null;
+        }
+        try
+        {
+            return Marshal.PtrToStringUTF8(text);
+        }
+        finally
+        {
+            g_free(text);
+        }
+    }
+
+    /// <summary>
+    /// The page keeps talking to the headphones while the window is hidden. WebKit would slow its timers down there
+    /// and the tray panel would show old values. Older WebKitGTK versions have no such switch.
+    /// </summary>
+    public static void KeepTimersRunningWhileHidden(IntPtr settings)
+    {
+        try
+        {
+            var list = webkit_settings_get_all_features();
+            for (nuint i = 0; i < webkit_feature_list_get_length(list); i++)
+            {
+                var feature = webkit_feature_list_get(list, i);
+                if (Marshal.PtrToStringUTF8(webkit_feature_get_identifier(feature)) is
+                    "HiddenPageDOMTimerThrottlingEnabled" or "HiddenPageDOMTimerThrottlingAutoIncreases" or "PageVisibilityBasedProcessSuppressionEnabled")
+                {
+                    webkit_settings_set_feature_enabled(settings, feature, 0);
+                }
+            }
+            webkit_feature_list_unref(list);
+        }
+        catch (EntryPointNotFoundException)
+        {
+        }
+    }
 
     [DllImport(GLibLib, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr g_malloc(nuint nBytes);

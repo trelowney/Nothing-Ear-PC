@@ -57,6 +57,12 @@ jobs:
             libwebkit2gtk-4.1-0 \
             "${{ matrix.icu_pkg }}" \
             xvfb \
+            openbox \
+            xdotool \
+            xterm \
+            x11-apps \
+            imagemagick \
+            jq \
             dbus-x11 \
             libegl1 \
             libgl1
@@ -85,6 +91,20 @@ jobs:
         run: |
           dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' ./out-verify/NothingEarPC --smoke-test --portable
           dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24' ./out-verify/NothingEarPC --mock-bt-test --portable
+
+      - name: Drive the app on a virtual desktop
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          NO_AT_BRIDGE: '1'
+        run: bash scripts/test-linux-desktop.sh out-verify/NothingEarPC screenshots
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-screenshots-${{ matrix.os }}
+          path: screenshots/
+          retention-days: 14
 
   package-linux:
     needs: test-and-smoke
