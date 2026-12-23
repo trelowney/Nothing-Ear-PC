@@ -26,7 +26,7 @@ These additions are in the **Windows** app. The Linux app is unchanged apart fro
 - **Personal sound profile guard.** Turns the personal sound profile back on when it switches off by itself. Turning it off in this app is respected. Turning it off from your phone is not recognized, so the guard turns it on again. You can disable the guard in Settings.
 - **Live codec readout.** Shows the codec, bitrate, sampling rate and bit depth when the separate, paid [Alternative A2DP Driver](https://www.bluetoothgoodies.com/a2dp/) is installed. This app does not include the driver and does not add LDAC support by itself.
 - **Czech interface.** English is the default. Change the language in Settings.
-- **Automatic updates.** The portable Windows app checks this repository at startup and once a day, downloads a new version, compares it with the checksum published by GitHub and installs it at the next start. Your settings stay in place. Turn this off in Settings. The files are not code-signed. Installed copies only announce a new version.
+- **Automatic updates.** The Windows app checks this repository at startup and once a day. When a new version exists, it asks whether to update. If you agree, it downloads the file, compares it with the checksum published by GitHub, replaces itself and starts again. Your settings stay in place. The installed edition also needs you to confirm administrator rights. The files are not code-signed, so Windows may warn about an unknown publisher.
 - **Portable copies** no longer start at login unless you turn that on.
 
 ### What has been tested
@@ -37,7 +37,12 @@ If the app crashes while a program profile is active, the settings from that pro
 
 ## Get the app
 
-Check [Releases](https://github.com/trelowney/Nothing-Ear-PC/releases) for a ready-made Windows build. If none is listed, [build it from source](#build-from-source). For the original app, including Linux packages, use the [upstream releases](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest).
+| Windows 10 / 11 · x64 | |
+| --- | --- |
+| **Installer** | [NothingEarPC-Setup-win-x64.msi](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Setup-win-x64.msi) |
+| **Portable** | [EXE](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-win-x64.exe) · [ZIP](https://github.com/trelowney/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-win-x64.zip) |
+
+The installer replaces the original Nothing Ear (PC) if you have it installed and keeps its settings. For the original app, including Linux packages, use the [upstream releases](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest).
 
 **Windows** requires Windows 10 build 19041 or later, Bluetooth Classic and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Keep the portable EXE in a writable folder. It stores settings in a `data` folder beside the executable, so keep that folder when replacing the app.
 

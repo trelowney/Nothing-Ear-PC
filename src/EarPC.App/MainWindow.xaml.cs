@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private string? _candidateProgram;
     private DateTime? _connectedSinceUtc;
     private bool _exitRestoreDone;
+    private bool _updateOffered;
     private readonly LowBatteryMonitor _lowBatteryMonitor = new();
     private SerialBridgeHost? _serialBridge;
     private MockNothingBluetoothTransport? _mockTransport;
@@ -163,10 +164,7 @@ public partial class MainWindow : Window
                     UpdateAudioStatus();
                 };
                 _profileTimer.Start();
-                if (_settings.CheckForUpdates)
-                {
-                    _ = Task.Run(() => RunUpdateMonitorAsync(_autoConnectCts.Token));
-                }
+                _ = RunUpdateMonitorAsync(_autoConnectCts.Token);
             }
         }
         catch (WebView2RuntimeNotFoundException)
@@ -1077,10 +1075,18 @@ public partial class MainWindow : Window
 
     private async Task RunUpdateMonitorAsync(CancellationToken token)
     {
+        var updater = new AppUpdater(_environment.DataDirectory, _environment.IsPortable);
         try
         {
-            while (_settings.CheckForUpdates && !await CheckForUpdatesAsync(token))
+            // Gives a just finished update time to exit, so its files can be removed.
+            await Task.Delay(TimeSpan.FromSeconds(5), token);
+            updater.CleanUp();
+            while (true)
             {
+                if (_settings.CheckForUpdates && await CheckForUpdatesAsync(updater, token))
+                {
+                    return;
+                }
                 await Task.Delay(TimeSpan.FromHours(24), token);
             }
         }
@@ -1089,38 +1095,69 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Installs the downloaded version now and starts it again.</summary>
-    public void RestartToUpdate(string readyUpdate)
+    /// <summary>Returns true once the user was told about a new version; the next start asks again.</summary>
+    private async Task<bool> CheckForUpdatesAsync(AppUpdater updater, CancellationToken token)
     {
-        PortableUpdater.StartApply(readyUpdate, Environment.ProcessPath!, startMinimized: false);
-        ForceExit();
-    }
-
-    /// <summary>Returns true once the user was told about a new version.</summary>
-    private async Task<bool> CheckForUpdatesAsync(CancellationToken token)
-    {
-        string current = AppThemeService.GetAppVersion();
-        var result = await UpdateChecker.CheckForUpdateAsync(current, cancellationToken: token);
-        if (result.Success && result.UpdateAvailable && result.LatestVersion is not null)
+        var result = await UpdateChecker.CheckForUpdateAsync(
+            AppThemeService.GetAppVersion(), cancellationToken: token, portable: _environment.IsPortable);
+        if (!result.Success || !result.UpdateAvailable || result.LatestVersion is null || _updateOffered)
         {
-            string msg = LocalizationService.Get("update_available", _settings.Language, result.LatestVersion);
-            if (_environment.IsPortable && result.DownloadUrl is not null)
-            {
-                try
-                {
-                    await new PortableUpdater(_environment.DataDirectory).DownloadAsync(result, token: token);
-                    msg = UiText.T("Version {0} is downloaded. It will be installed the next time the app starts.", result.LatestVersion);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
-                {
-                    _diagnostics.Record("UPD", "download", ex.Message);
-                }
-            }
-            _diagnostics.Record("UPD", "github", msg);
-            Dispatcher.Invoke(() => _trayIcon?.ShowNotification("Nothing Ear (PC)", msg));
+            return false;
+        }
+
+        string msg = LocalizationService.Get("update_available", _settings.Language, result.LatestVersion);
+        _diagnostics.Record("UPD", "github", msg);
+        if (result.DownloadUrl is null || updater.HasFailed(result.LatestVersion))
+        {
+            _trayIcon?.ShowNotification("Nothing Ear (PC)", msg);
             return true;
         }
-        return false;
+        await OfferUpdateAsync(result, IsVisible ? this : null, text => _trayIcon?.ShowNotification("Nothing Ear (PC)", text));
+        return true;
+    }
+
+    /// <summary>Asks the user, then downloads the new version, installs it and starts the app again.</summary>
+    public async Task OfferUpdateAsync(UpdateCheckResult update, Window? owner, Action<string> showStatus)
+    {
+        if (_updateOffered)
+        {
+            return;
+        }
+        _updateOffered = true;
+        try
+        {
+            string question = UiText.T("Version {0} is available. Update now? The app will restart itself.", update.LatestVersion!);
+            if (!_environment.IsPortable)
+            {
+                question += "\n\n" + UiText.T("Windows will ask for administrator rights.");
+            }
+            var answer = owner is null
+                ? System.Windows.MessageBox.Show(question, "Nothing Ear (PC)", MessageBoxButton.YesNo, MessageBoxImage.Question)
+                : System.Windows.MessageBox.Show(owner, question, "Nothing Ear (PC)", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            showStatus(UiText.T("Downloading version {0}...", update.LatestVersion!));
+            var updater = new AppUpdater(_environment.DataDirectory, _environment.IsPortable);
+            // Copying the helper is slow too, so keep both off the UI thread.
+            await Task.Run(async () =>
+            {
+                await updater.DownloadAsync(update, token: _autoConnectCts.Token);
+                updater.StartApply(Environment.ProcessPath!, startMinimized: false);
+            });
+            ForceExit();
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.Record("UPD", "install", ex.Message);
+            showStatus(UiText.T("The update could not be downloaded: {0}", ex.Message));
+        }
+        finally
+        {
+            _updateOffered = false;
+        }
     }
 
     private async Task DispatchFlyoutCommandAsync(object command)

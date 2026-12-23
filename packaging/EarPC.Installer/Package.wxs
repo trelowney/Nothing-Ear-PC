@@ -3,7 +3,7 @@
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
   <Package Name="Nothing Ear (PC)"
-           Manufacturer="MR-1124"
+           Manufacturer="MR-1124, trelowney"
            Version="$(var.AppVersion).0"
            UpgradeCode="E9C43D8A-9B11-4E9B-8A12-4A742B917A10"
            Scope="perMachine">
@@ -13,8 +13,8 @@
 
     <Icon Id="AppIcon.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/MR-1124/Nothing-Ear-PC" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/MR-1124/Nothing-Ear-PC/issues" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/trelowney/Nothing-Ear-PC" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/trelowney/Nothing-Ear-PC/issues" />
 
     <!-- Detect Microsoft Edge WebView2 Evergreen Runtime (system or per-user). -->
     <Property Id="WEBVIEW2_RUNTIME_SYSTEM">

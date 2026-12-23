@@ -17,7 +17,7 @@ Modified version of MR-1124/Nothing-Ear-PC v2.0.0. The additions are in the Wind
 - Guard that turns the personal sound profile back on when it switches off by itself.
 - Codec, bitrate, sampling rate and bit depth readout for the Alternative A2DP Driver.
 - Czech interface and a language setting.
-- Automatic updates of the portable Windows app.
+- Automatic updates of the installed and portable Windows app, after asking.
 - `--anc adaptive` command.
 
 ### Changed

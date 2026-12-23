@@ -139,7 +139,7 @@
                                 <TextBlock Text="UPDATES, ALERTS &amp; HOTKEYS" FontFamily="Consolas" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextMutedBrush}" Margin="0,0,0,10" />
                                 <CheckBox x:Name="CheckForUpdatesCheck"
                                           Style="{StaticResource PillSwitchStyle}"
-                                          Content="Install new versions from GitHub automatically"
+                                          Content="Check GitHub for updates on startup"
                                           Margin="0,0,0,8" />
                                 <CheckBox x:Name="LowBatteryAlertsCheck"
                                           Style="{StaticResource PillSwitchStyle}"

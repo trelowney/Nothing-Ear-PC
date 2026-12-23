@@ -1,4 +1,7 @@
 {
+  "Check GitHub for updates on startup": "Při spuštění hledat aktualizace na GitHubu",
+  "Version {0} is available. Update now? The app will restart itself.": "Je k dispozici verze {0}. Aktualizovat teď? Aplikace se sama znovu spustí.",
+  "Windows will ask for administrator rights.": "Windows si vyžádá práva správce.",
   "Bluetooth": "Bluetooth",
   "Home": "Domů",
   "Reload": "Obnovit",
@@ -36,12 +39,8 @@
   "ERR": "CHYBY",
   "WRAP": "ZALAMOVAT",
   "Auto-connect remembered earbuds": "Automaticky připojit známá sluchátka",
-  "Install new versions from GitHub automatically": "Automaticky instalovat nové verze z GitHubu",
-  "Version {0} is downloaded. It will be installed the next time the app starts.": "Verze {0} je stažená. Nainstaluje se při příštím spuštění aplikace.",
   "Downloading version {0}...": "Stahuji verzi {0}...",
   "The update could not be downloaded: {0}": "Aktualizaci se nepodařilo stáhnout: {0}",
-  "Version {0} is ready. Restart the app and install it now?": "Verze {0} je připravená. Restartovat aplikaci a nainstalovat ji hned?",
-  "Check GitHub for updates on startup": "Při spuštění hledat aktualizace na GitHubu",
   "Check Updates": "Aktualizace",
   "Clear": "Vymazat",
   "Close button hides to System Tray": "Křížek jen skryje okno do lišty",
@@ -124,7 +123,6 @@
   "On": "Zapnuto",
   "Off": "Vypnuto",
   "Level {0}": "Úroveň {0}",
-
   "Nothing Headphone (1) Pro is now supported": "Nově podporuje Nothing Headphone (1) Pro",
   "Native Windows control companion for Nothing & CMF audio devices.": "Ovládání sluchátek Nothing a CMF z Windows.",
   "Checking Bluetooth bridge...": "Kontroluji Bluetooth...",
@@ -151,7 +149,6 @@
   "· Unofficial companion app, not affiliated with Nothing Technology Limited.": "· Neoficiální aplikace, nesouvisí s Nothing Technology Limited.",
   "Report Issue": "Nahlásit chybu",
   "Support": "Podpořit",
-
   "Setting up your device...": "Připravuji zařízení...",
   "Customisable": "Lze změnit",
   "Not customisable": "Nelze změnit",
@@ -232,7 +229,6 @@
   "Yes": "Ano",
   "Attention": "Pozor",
   "Okay": "OK",
-
   "PROFILES & SHORTCUTS": "PROFILY A ZKRATKY",
   "Profiles & Shortcuts": "Profily a zkratky",
   "Programs": "Programy",

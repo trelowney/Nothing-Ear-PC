@@ -31,10 +31,10 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        if (e.Args.Length >= 3 && e.Args[0] == PortableUpdater.ApplyArg && int.TryParse(e.Args[2], out int oldProcessId))
+        if (e.Args.Length >= 3 && e.Args[0] == AppUpdater.ApplyArg && int.TryParse(e.Args[2], out int oldProcessId))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            await PortableUpdater.ApplyAsync(Environment.ProcessPath!, e.Args[1], oldProcessId, e.Args.Contains("--startup"));
+            await AppUpdater.ApplyAsync(Environment.ProcessPath!, e.Args[1], oldProcessId, e.Args.Contains("--startup"));
             Shutdown(0);
             return;
         }
@@ -87,19 +87,6 @@ public partial class App : System.Windows.Application
                 Shutdown(1);
                 return;
             }
-        }
-
-        if (!automatedTest && EnvironmentConfig.IsPortable)
-        {
-            var updater = new PortableUpdater(EnvironmentConfig.DataDirectory);
-            if (updater.FindReady(EarPC.App.Services.AppThemeService.GetAppVersion()) is { } readyUpdate &&
-                AppSettingsStore.Load(EnvironmentConfig).CheckForUpdates)
-            {
-                PortableUpdater.StartApply(readyUpdate, Environment.ProcessPath!, StartMinimizedToTray);
-                Shutdown(0);
-                return;
-            }
-            updater.CleanUp();
         }
 
         UiText.Initialize(automatedTest ? "en" : AppSettingsStore.Load(EnvironmentConfig).Language);

@@ -53,11 +53,6 @@ public partial class SettingsDialog : Window
         CloseToTrayCheck.IsChecked = _settings.CloseToTray;
         MinimizeToTrayCheck.IsChecked = _settings.MinimizeToTray;
         CheckForUpdatesCheck.IsChecked = _settings.CheckForUpdates;
-        if (!_environment.IsPortable)
-        {
-            // Only portable copies can replace themselves; installed ones just announce the new version.
-            CheckForUpdatesCheck.Content = T("Check GitHub for updates on startup");
-        }
         LowBatteryAlertsCheck.IsChecked = _settings.LowBatteryAlertsEnabled;
         LowBatteryAlertsCheck.Content = T("Notify on low battery (≤ {0}%)", _settings.LowBatteryThreshold);
         GlobalHotkeysCheck.IsChecked = _settings.GlobalHotkeysEnabled;
@@ -254,7 +249,7 @@ public partial class SettingsDialog : Window
         string lang = LanguageComboBox.SelectedItem as string ?? _settings.Language;
         UpdateStatusText.Text = LocalizationService.Get("update_checking", lang);
 
-        var result = await UpdateChecker.CheckForUpdateAsync(AppThemeService.GetAppVersion());
+        var result = await UpdateChecker.CheckForUpdateAsync(AppThemeService.GetAppVersion(), portable: _environment.IsPortable);
         if (!result.Success)
         {
             UpdateStatusText.Text = LocalizationService.Get("update_failed", lang, result.Error ?? "error");
@@ -262,9 +257,9 @@ public partial class SettingsDialog : Window
         else if (result.UpdateAvailable && result.LatestVersion is not null)
         {
             UpdateStatusText.Text = LocalizationService.Get("update_available", lang, result.LatestVersion);
-            if (_environment.IsPortable && result.DownloadUrl is not null)
+            if (result.DownloadUrl is not null && Owner is MainWindow main)
             {
-                await InstallUpdateAsync(result);
+                await main.OfferUpdateAsync(result, this, text => UpdateStatusText.Text = text);
             }
             else if (!string.IsNullOrWhiteSpace(result.ReleaseUrl) && Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
             {
@@ -286,38 +281,6 @@ public partial class SettingsDialog : Window
         }
 
         CheckUpdatesButton.IsEnabled = true;
-    }
-
-    private async Task InstallUpdateAsync(UpdateCheckResult update)
-    {
-        var updater = new PortableUpdater(_environment.DataDirectory);
-        try
-        {
-            UpdateStatusText.Text = T("Downloading version {0}...", update.LatestVersion!);
-            await updater.DownloadAsync(update);
-        }
-        catch (Exception ex)
-        {
-            UpdateStatusText.Text = T("The update could not be downloaded: {0}", ex.Message);
-            return;
-        }
-
-        UpdateStatusText.Text = T("Version {0} is downloaded. It will be installed the next time the app starts.", update.LatestVersion!);
-        if (!IsVisible || Owner is not MainWindow main || updater.FindReady(update.CurrentVersion) is not { } ready)
-        {
-            return;
-        }
-        var restart = System.Windows.MessageBox.Show(
-            this,
-            T("Version {0} is ready. Restart the app and install it now?", update.LatestVersion!),
-            "Nothing Ear (PC)",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (restart == MessageBoxResult.Yes)
-        {
-            Close();
-            main.RestartToUpdate(ready);
-        }
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)

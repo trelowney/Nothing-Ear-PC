@@ -33,14 +33,14 @@ public static class UpdateChecker
 
     private const string DownloadUrlPrefix = "https://github.com/trelowney/Nothing-Ear-PC/releases/download/";
 
-    /// <summary>Finds the portable Windows file of a release together with the checksum GitHub calculated for it.</summary>
-    private static (string? Url, string? Sha256) FindPortableAsset(JsonElement release)
+    /// <summary>Finds a file of a release together with the checksum GitHub calculated for it.</summary>
+    private static (string? Url, string? Sha256) FindAsset(JsonElement release, string assetName)
     {
         if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
             foreach (var asset in assets.EnumerateArray())
             {
-                if (asset.TryGetProperty("name", out var name) && name.GetString() == PortableUpdater.AssetName &&
+                if (asset.TryGetProperty("name", out var name) && name.GetString() == assetName &&
                     asset.TryGetProperty("browser_download_url", out var urlEl) && urlEl.GetString() is { } url &&
                     url.StartsWith(DownloadUrlPrefix, StringComparison.OrdinalIgnoreCase) &&
                     asset.TryGetProperty("digest", out var digestEl) && digestEl.GetString() is { } digest &&
@@ -95,7 +95,8 @@ public static class UpdateChecker
     public static async Task<UpdateCheckResult> CheckForUpdateAsync(
         string currentVersion,
         HttpClient? httpClient = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool portable = true)
     {
         if (!TryParseVersion(currentVersion, out var current) || current is null)
         {
@@ -134,7 +135,7 @@ public static class UpdateChecker
                 return new UpdateCheckResult(false, false, currentVersion, tagName, htmlUrl, "Could not parse release tag.");
             }
 
-            var (downloadUrl, sha256) = FindPortableAsset(root);
+            var (downloadUrl, sha256) = FindAsset(root, AppUpdater.AssetFor(portable));
             var displayLatest = $"{latest.Major}.{latest.Minor}.{latest.Build}";
             return new UpdateCheckResult(
                 true,
