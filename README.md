@@ -6,63 +6,40 @@
 
 **Control your Nothing and CMF earbuds or headphones from Windows and Linux.**
 
-[![Release](https://img.shields.io/github/v/release/MR-1124/Nothing-Ear-PC?style=flat-square&color=d71921)](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest)
-[![Windows build](https://github.com/MR-1124/Nothing-Ear-PC/actions/workflows/windows-release.yml/badge.svg?branch=main)](https://github.com/MR-1124/Nothing-Ear-PC/actions/workflows/windows-release.yml)
-[![Linux build](https://github.com/MR-1124/Nothing-Ear-PC/actions/workflows/linux-release.yml/badge.svg?branch=main)](https://github.com/MR-1124/Nothing-Ear-PC/actions/workflows/linux-release.yml)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-242428?style=flat-square)](LICENSE)
 
-[**Download**](#download) · [First connection](#first-connection) · [Screenshots](#screenshots) · [Supported devices](#supported-devices) · [Changelog](CHANGELOG.md)
+[**What this fork adds**](#what-this-fork-adds) · [Get the app](#get-the-app) · [First connection](#first-connection) · [Screenshots](#screenshots) · [Supported devices](#supported-devices) · [Changelog](CHANGELOG.md)
 
 </div>
 
 Check each earbud’s battery, switch to transparency mode or tune the bass without reaching for your phone. Open the tray panel to change settings while your music or game stays on screen.
 
-## Download
+> **This is a modified version** of [MR-1124/Nothing-Ear-PC](https://github.com/MR-1124/Nothing-Ear-PC) v2.0.0, changed in December 2026. The original app is the work of MR-1124. Report problems with the additions below [here](https://github.com/trelowney/Nothing-Ear-PC/issues), not to the original author.
 
-Choose a package for your computer. The [latest release](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest) includes checksums for both platforms. The .NET runtime is bundled.
+## What this fork adds
 
-| Platform | Install | Run without installing |
-| :--- | :--- | :--- |
-| **Windows 10 / 11** · x64 | [**MSI installer**](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Setup-win-x64.msi) | [Single EXE](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-win-x64.exe) · [ZIP](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-win-x64.zip) |
-| **Linux** · x64 | [Debian / Ubuntu](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-amd64.deb) · [RPM](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-x86_64.rpm) | [AppImage](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-x86_64.AppImage) · [tar.gz](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-linux-x64.tar.gz) |
-| **Linux** · ARM64 | [Debian / Ubuntu](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-arm64.deb) · [RPM](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-linux-aarch64.rpm) | [AppImage](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-aarch64.AppImage) · [tar.gz](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/NothingEarPC-Portable-linux-arm64.tar.gz) |
+These additions are in the **Windows** app. The Linux app is unchanged apart from code it shares with the Windows version.
 
-Both platforms need Bluetooth Classic. **Windows** requires build 19041 or later and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Keep the portable EXE in a writable folder.
+- **Program profiles.** Switch noise control, bass, low latency and EQ when a chosen program is in the foreground or running. Your previous settings return when no profile matches.
+- **Saved EQ profiles.** Store any number of 8-band equalizer profiles, load the one held in the headphones, and import or export them as JSON. Needs a model with the advanced equalizer.
+- **Custom keyboard shortcuts.** Choose your own key combinations in the Profiles window.
+- **Personal sound profile guard.** Turns the personal sound profile back on when it switches off by itself. Turning it off in this app is respected. Turning it off from your phone is not recognized, so the guard turns it on again. You can disable the guard in Settings.
+- **Live codec readout.** Shows the codec, bitrate, sampling rate and bit depth when the separate, paid [Alternative A2DP Driver](https://www.bluetoothgoodies.com/a2dp/) is installed. This app does not include the driver and does not add LDAC support by itself.
+- **Czech interface.** English is the default. Change the language in Settings.
+- **Automatic updates.** The portable Windows app checks this repository at startup and once a day, downloads a new version, compares it with the checksum published by GitHub and installs it at the next start. Your settings stay in place. Turn this off in Settings. The files are not code-signed. Installed copies only announce a new version.
+- **Portable copies** no longer start at login unless you turn that on.
 
-**Linux** requires BlueZ 5, GTK 3, WebKitGTK 4.1 or 4.0, ICU and xdg-utils. On GNOME, enable an AppIndicator extension for tray support or use the flyout button in the window.
+### What has been tested
 
-<details>
-<summary>Linux installation commands</summary>
+Tested on Windows 11 with one pair of Nothing earbuds (B171): saved EQ, restoring the previous EQ, the personal sound profile guard and the LDAC readout. Noise control, bass and low latency inside program profiles were tested only with the simulated device. The SBC and AAC readout and the Linux build have not been tested.
 
-Run the command for your chosen x64 package from the download folder. For ARM64, use the matching filename above.
+If the app crashes while a program profile is active, the settings from that profile stay on the headphones.
 
-```bash
-# Debian or Ubuntu
-sudo apt install ./NothingEarPC-linux-amd64.deb
+## Get the app
 
-# Fedora
-sudo dnf install ./NothingEarPC-linux-x86_64.rpm
+Check [Releases](https://github.com/trelowney/Nothing-Ear-PC/releases) for a ready-made Windows build. If none is listed, [build it from source](#build-from-source). For the original app, including Linux packages, use the [upstream releases](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest).
 
-# AppImage
-chmod +x NothingEarPC-x86_64.AppImage
-./NothingEarPC-x86_64.AppImage
-
-# Portable archive
-tar -xzf NothingEarPC-Portable-linux-x64.tar.gz
-./NothingEarPC-Portable-linux-x64/NothingEarPC
-```
-
-</details>
-
-<details>
-<summary>Verify downloads and keep settings when upgrading</summary>
-
-- **Windows** — Run `Get-FileHash .\NothingEarPC-Setup-win-x64.msi -Algorithm SHA256` in PowerShell. Substitute your filename and compare the result with [SHA256SUMS-windows.txt](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/SHA256SUMS-windows.txt).
-- **Linux** — Save [SHA256SUMS-linux.txt](https://github.com/MR-1124/Nothing-Ear-PC/releases/latest/download/SHA256SUMS-linux.txt) beside the package. Run `sha256sum --ignore-missing -c SHA256SUMS-linux.txt` and confirm the downloaded file reports `OK`.
-
-Installed copies keep data under `%LOCALAPPDATA%\NothingEarPC` on Windows and usually `~/.local/share/NothingEarPC` on Linux. Portable EXE, ZIP and tarball editions keep a `data` folder beside the executable. Keep that folder when replacing the app.
-
-</details>
+**Windows** requires Windows 10 build 19041 or later, Bluetooth Classic and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Keep the portable EXE in a writable folder. It stores settings in a `data` folder beside the executable, so keep that folder when replacing the app.
 
 ## First connection
 
@@ -73,7 +50,7 @@ Installed copies keep data under `%LOCALAPPDATA%\NothingEarPC` on Windows and us
 
 ## Screenshots
 
-Select an image for the full-size view. These Windows captures show v2.0.0 using the app’s simulated Bluetooth device and sample readings.
+Select an image for the full-size view. These captures come from the original v2.0.0 and do not show this fork's additions. They were taken with the app’s simulated Bluetooth device and sample readings.
 
 | **Connection hub** · Search 20 models | **Dashboard** · Battery, ANC and EQ |
 | :---: | :---: |
@@ -94,7 +71,7 @@ Features depend on your model and firmware. The app communicates directly with y
 
 ### Shortcuts and automation
 
-In the Windows app, enable global shortcuts in **Settings**. **Ctrl + Alt + A** cycles noise control, **Ctrl + Alt + B** toggles bass enhancement and **Ctrl + Alt + F** opens or closes the tray panel.
+In the Windows app, enable global shortcuts in **Settings**. By default, **Ctrl + Alt + A** cycles noise control, **Ctrl + Alt + B** toggles bass enhancement and **Ctrl + Alt + F** opens or closes the tray panel. Change them in **Profiles**.
 
 With the app running, use a second invocation to read status or change settings. Try these commands in the Windows portable folder.
 
@@ -125,8 +102,8 @@ On Linux, use `nothing-ear-pc` for an installed package or `./NothingEarPC` in t
 ## Troubleshooting
 
 - **The picker is empty.** Check the device is paired and connected to this computer. If it is connected to a different host, disconnect that host and try again.
-- **A control is missing.** Check whether your model supports it. Include the exact model and firmware when [requesting device support](https://github.com/MR-1124/Nothing-Ear-PC/issues/new/choose).
-- **A connection fails.** Open **Settings → Bluetooth Console**, reproduce the issue and review the relevant lines before sharing them. Include the app version and operating system in your [bug report](https://github.com/MR-1124/Nothing-Ear-PC/issues/new/choose). Report security concerns [privately](SECURITY.md).
+- **A control is missing.** Check whether your model supports it. Include the exact model and firmware when [requesting device support](https://github.com/trelowney/Nothing-Ear-PC/issues/new/choose).
+- **A connection fails.** Open **Settings → Bluetooth Console**, reproduce the issue and review the relevant lines before sharing them. Include the app version and operating system in your [bug report](https://github.com/trelowney/Nothing-Ear-PC/issues/new/choose). Report security concerns [privately](SECURITY.md).
 
 ## Build from source
 
@@ -141,8 +118,8 @@ Outputs go to `dist/windows/` and `dist/linux/`. Linux packaging uses `dpkg-deb`
 
 ## Credits
 
-Built by [MR-1124](https://github.com/MR-1124) with [radiance-project/ear-web](https://github.com/radiance-project/ear-web). Thanks to RapidZapper, Bendix and DerrenGoneDigital for the upstream work.
+Original app built by [MR-1124](https://github.com/MR-1124) with [radiance-project/ear-web](https://github.com/radiance-project/ear-web). Thanks to RapidZapper, Bendix and DerrenGoneDigital for the upstream work.
 
-[AGPL-3.0-only](LICENSE) · [Changelog](CHANGELOG.md) · [Support development](https://buymeacoffee.com/mr1124)
+[AGPL-3.0-only](LICENSE) · [Changelog](CHANGELOG.md) · [Support the original author](https://buymeacoffee.com/mr1124)
 
 *Nothing Ear (PC) is an unofficial companion app. Nothing Technology Limited does not sponsor or endorse it.*

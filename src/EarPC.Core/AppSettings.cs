@@ -28,6 +28,13 @@ public sealed class AppSettings
     public string? LastDeviceName { get; set; }
     public string? LastDeviceAddress { get; set; }
     public List<RememberedBluetoothDevice> RememberedDevices { get; set; } = [];
+    public bool AppProfilesEnabled { get; set; } = true;
+    public bool PersonalSoundGuardEnabled { get; set; } = true;
+    /// <summary>Last wanted personal sound profile state per headphones.</summary>
+    public Dictionary<string, bool> PersonalSoundExpected { get; set; } = [];
+    public List<AppProfile> AppProfiles { get; set; } = [];
+    public List<EqProfile> EqProfiles { get; set; } = [];
+    public Dictionary<string, string> Hotkeys { get; set; } = [];
 
     public bool IsLightTheme => string.Equals(Theme, "light", StringComparison.OrdinalIgnoreCase);
 
@@ -120,7 +127,8 @@ public static class AppSettingsStore
             string path = GetSettingsPath(env);
             if (!File.Exists(path))
             {
-                return new AppSettings();
+                // A portable copy should not register itself for autostart unless asked to.
+                return new AppSettings { StartWithWindows = !env.IsPortable };
             }
 
             try
@@ -128,6 +136,9 @@ public static class AppSettingsStore
                 string json = File.ReadAllText(path);
                 AppSettings loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
                 loaded.RememberedDevices ??= [];
+                loaded.AppProfiles ??= [];
+                loaded.EqProfiles ??= [];
+                loaded.Hotkeys ??= [];
                 return loaded;
             }
             catch

@@ -27,6 +27,15 @@ public partial class MainWindow : Window
     private TrayIconService? _trayIcon;
     private TrayFlyoutWindow? _flyoutWindow;
     private GlobalHotkeyService? _hotkeys;
+    private readonly AppProfileController _profileController = new();
+    private System.Windows.Threading.DispatcherTimer? _profileTimer;
+    private PersonalSoundGuard? _personalSoundGuard;
+    private A2dpStatus? _audioStatus;
+    private DateTime _nextPersonalSoundReadUtc;
+    private string? _lastExternalProgram;
+    private string? _candidateProgram;
+    private DateTime? _connectedSinceUtc;
+    private bool _exitRestoreDone;
     private readonly LowBatteryMonitor _lowBatteryMonitor = new();
     private SerialBridgeHost? _serialBridge;
     private MockNothingBluetoothTransport? _mockTransport;
@@ -68,7 +77,7 @@ public partial class MainWindow : Window
         TitleBarDarkLogo.Source = AppThemeService.LoadEmbeddedPngBitmap("dark_mode.png");
         TitleBarLightLogo.Source = AppThemeService.LoadEmbeddedPngBitmap("light_mode.png");
 
-        ModeBadgeText.Text = environment.IsPortable ? "PORTABLE" : "DESKTOP";
+        ModeBadgeText.Text = environment.IsPortable ? UiText.T("PORTABLE") : UiText.T("DESKTOP");
         VersionBadgeText.Text = $"v{AppThemeService.GetAppVersion()}";
         DevToolsButton.Visibility = debugMode ? Visibility.Visible : Visibility.Collapsed;
 
@@ -87,9 +96,7 @@ public partial class MainWindow : Window
             _trayIcon.ExitRequested += () => Dispatcher.Invoke(ForceExit);
 
             _hotkeys = new GlobalHotkeyService(this);
-            _hotkeys.CycleAncRequested += () => Dispatcher.InvokeAsync(CycleAncAsync);
-            _hotkeys.ToggleBassRequested += () => Dispatcher.InvokeAsync(() => DispatchFlyoutCommandAsync(new { action = "toggleBassEnhance" }));
-            _hotkeys.ToggleFlyoutRequested += () => Dispatcher.Invoke(() => _flyoutWindow?.ToggleNearCursor());
+            _hotkeys.ActionRequested += action => Dispatcher.InvokeAsync(() => RunHotkeyActionAsync(action));
 
             WindowsStartupService.Sync(_settings.StartWithWindows, Environment.ProcessPath, _environment.IsPortable);
         }
@@ -121,8 +128,19 @@ public partial class MainWindow : Window
         Focus();
     }
 
-    public void ForceExit()
+    public async void ForceExit()
     {
+        // Hand back settings changed by a program profile before the connection closes.
+        if (!_exitRestoreDone)
+        {
+            _exitRestoreDone = true;
+            _profileTimer?.Stop();
+            if (_latestFlyoutState.IsConnected && _profileController.HasPendingRestore)
+            {
+                await ApplyAppProfileAsync(null);
+                await Task.Delay(700);
+            }
+        }
         _forceExit = true;
         Close();
     }
@@ -130,16 +148,24 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
-        _hotkeys?.SetEnabled(_settings.GlobalHotkeysEnabled);
+        ApplyHotkeys();
         try
         {
             await InitializeWebViewAsync();
             if (!_smokeTestMode && !_mockBtTestMode)
             {
                 _ = Task.Run(() => RunAutoConnectMonitorAsync(_autoConnectCts.Token));
+                _profileTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                _profileTimer.Tick += async (_, _) =>
+                {
+                    await CheckAppProfilesAsync();
+                    await RequestPersonalSoundReadingAsync();
+                    UpdateAudioStatus();
+                };
+                _profileTimer.Start();
                 if (_settings.CheckForUpdates)
                 {
-                    _ = Task.Run(CheckForUpdatesOnStartupAsync);
+                    _ = Task.Run(() => RunUpdateMonitorAsync(_autoConnectCts.Token));
                 }
             }
         }
@@ -204,6 +230,7 @@ public partial class MainWindow : Window
     private async void MainWindow_Closed(object? sender, EventArgs e)
     {
         Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        _profileTimer?.Stop();
         try { _autoConnectCts.Cancel(); } catch { }
         _autoConnectCts.Dispose();
 
@@ -303,6 +330,13 @@ public partial class MainWindow : Window
             $"window.__earAppVersion = '{AppThemeService.GetAppVersion()}';\n" +
             $"window.__earRememberedDevices = {BuildRememberedDevicesJson()};";
         await core.AddScriptToExecuteOnDocumentCreatedAsync(themeInitScript);
+
+        if (UiText.Strings.Count > 0 &&
+            _assetRouter.TryResolve($"{BluetoothProtocolConstants.VirtualOrigin}/ear-i18n.js", out VirtualAssetResponse i18n))
+        {
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                $"window.__earStrings = {JsonSerializer.Serialize(UiText.Strings)};\n{Encoding.UTF8.GetString(i18n.Body)}");
+        }
 
         if (_assetRouter.TryResolve($"{BluetoothProtocolConstants.VirtualOrigin}/serial-polyfill.js", out VirtualAssetResponse polyfill))
         {
@@ -440,10 +474,17 @@ public partial class MainWindow : Window
                         if (parsed is not null)
                         {
                             _latestFlyoutState = parsed;
+                            TrackConnection(parsed.IsConnected);
                             _flyoutWindow?.UpdateState(parsed);
                             CheckLowBatteryAlerts(parsed);
                         }
                     }
+                    break;
+
+                case "personalSound":
+                    HandlePersonalSound(
+                        doc.RootElement.GetProperty("source").GetString() == "user",
+                        doc.RootElement.GetProperty("enabled").GetBoolean());
                     break;
 
                 case "showMainWindow":
@@ -506,7 +547,7 @@ public partial class MainWindow : Window
         }
 
         string traySummary = string.IsNullOrWhiteSpace(model)
-            ? "Connected"
+            ? UiText.T("Connected")
             : string.IsNullOrWhiteSpace(battery) ? model : $"{model} · {battery}";
         _trayIcon?.UpdateStatus(traySummary);
     }
@@ -616,6 +657,16 @@ public partial class MainWindow : Window
                             // Exercise flyout bridge commands (EQ + ANC mode + ANC strength) + Carousel right->right + Theme toggle
                             if (window.earDesktop && typeof window.earDesktop.executeFlyoutCommand === 'function') {
                                 window.earDesktop.executeFlyoutCommand({ action: 'selectEqMode', index: 1 });
+                                // Absolute commands used by program profiles
+                                window.earDesktop.executeFlyoutCommand({ action: 'setBass', level: 5 });
+                                window.earDesktop.executeFlyoutCommand({ action: 'setLowLatency', enabled: true });
+                                window.earDesktop.executeFlyoutCommand({ action: 'setLowLatency', enabled: true });
+                                window.earDesktop.executeFlyoutCommand({ action: 'setAnc', value: 'adaptive' });
+                                const stored = window.earDesktop.getFlyoutState().equalizer;
+                                if (stored.advancedBands) {
+                                    window.earDesktop.executeFlyoutCommand({ action: 'applyEq', preset: stored.advancedIndex,
+                                        bands: stored.advancedBands.map((b) => ({ ...b, gain: 2 })) });
+                                }
                                 window.earDesktop.executeFlyoutCommand({ action: 'setAncMode', mode: 'on' });
                                 window.earDesktop.executeFlyoutCommand({ action: 'setAncStrength', strength: 'low' });
                                 window.earDesktop.executeFlyoutCommand({ action: 'setAncStrength', strength: 'high' });
@@ -678,6 +729,14 @@ public partial class MainWindow : Window
         bool hasEqSet = _mockTransport?.ReceivedSppCommands.Any(c => c.Command == 0xF010 && c.Payload.Length > 0 && c.Payload[0] == 3) == true;
         bool hasAncSet = _mockTransport?.ReceivedSppCommands.Any(c => c.Command == 0xF00F) == true;
         bool hasAncHighSet = _mockTransport?.ReceivedSppCommands.Any(c => c.Command == 0xF00F && c.Payload.Length >= 2 && c.Payload[0] == 0x01 && c.Payload[1] == 0x01) == true;
+        var sent = _mockTransport?.ReceivedSppCommands.ToArray() ?? [];
+        bool hasProfileCommands =
+            sent.Any(c => c.Command == 0xF051 && c.Payload.SequenceEqual(new byte[] { 1, 10 })) &&
+            sent.Count(c => c.Command == 0xF040) == 1 && sent.First(c => c.Command == 0xF040).Payload[0] == 1 &&
+            sent.Any(c => c.Command == 0xF00F && c.Payload.Length >= 2 && c.Payload[1] == 0x04) &&
+            sent.Any(c => c.Command == 0xF050 && c.Payload.Length == 110 && BitConverter.ToSingle(c.Payload, 2) == -2f && BitConverter.ToSingle(c.Payload, 7) == 2f) &&
+            sent.Last(c => c.Command == 0xF04F).Payload[0] == 1 &&
+            _latestFlyoutState.Equalizer.Modes.Any(m => m.IsActive && m.Index == _latestFlyoutState.Equalizer.AdvancedIndex);
         bool hasBatteryPill = BatteryPill.Visibility == Visibility.Visible && BatteryText.Text.Contains("85", StringComparison.Ordinal);
         bool hasCleanCarousel = op1 > 0.9 && op2 > 0.9 && op3 > 0.9;
         bool hasThemeAndCredit = themeVal == "light" && hasCredit;
@@ -691,9 +750,10 @@ public partial class MainWindow : Window
                               _latestFlyoutState.Anc.Strength == "high";
 
         if (fw != "1.0.1.54" || !batL.Contains("85", StringComparison.Ordinal) || !batR.Contains("90", StringComparison.Ordinal) ||
-            !hasEqSet || !hasAncSet || !hasAncHighSet || !hasBatteryPill || !hasCleanCarousel || !hasThemeAndCredit || !hasFlyoutState)
+            !hasEqSet || !hasAncSet || !hasAncHighSet || !hasBatteryPill || !hasCleanCarousel || !hasThemeAndCredit || !hasFlyoutState || !hasProfileCommands)
         {
-            _smokeErrors.Add($"MockBT checks failed: fw={fw}, batL={batL}, batR={batR}, hasEqSet={hasEqSet}, hasAncSet={hasAncSet}, hasAncHighSet={hasAncHighSet}, hasBatteryPill={hasBatteryPill}, carousel=({op1},{op2},{op3}), theme={themeVal}, credit={hasCredit}, hasFlyoutState={hasFlyoutState}");
+            _smokeErrors.Add($"MockBT checks failed: fw={fw}, batL={batL}, batR={batR}, hasEqSet={hasEqSet}, hasAncSet={hasAncSet}, hasAncHighSet={hasAncHighSet}, hasBatteryPill={hasBatteryPill}, carousel=({op1},{op2},{op3}), theme={themeVal}, credit={hasCredit}, hasFlyoutState={hasFlyoutState}, hasProfileCommands={hasProfileCommands}, sent={string.Join(' ', sent.Where(c => c.Command >= 0xF000).Select(c => $"{c.Command:X4}:{Convert.ToHexString(c.Payload)}"))}");
+            Console.Error.WriteLine(_smokeErrors[^1]);
             Environment.ExitCode = 1;
             ForceExit();
             return;
@@ -741,14 +801,15 @@ public partial class MainWindow : Window
         _isOnHomeHub = isHome;
 
         HomeButton.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
-        ContextText.Text = isHome ? "Connection Hub" : path.Replace("MainControl_", "Device · ", StringComparison.OrdinalIgnoreCase);
+        ContextText.Text = isHome ? UiText.T("Connection Hub") : path.Replace("MainControl_", "Device · ", StringComparison.OrdinalIgnoreCase);
 
         if (isHome)
         {
             BatteryPill.Visibility = Visibility.Collapsed;
             BatteryText.Text = "";
-            _trayIcon?.UpdateStatus("Disconnected");
+            _trayIcon?.UpdateStatus(UiText.T("Disconnected"));
             _latestFlyoutState = FlyoutState.Disconnected;
+            TrackConnection(false);
             _flyoutWindow?.UpdateState(FlyoutState.Disconnected);
         }
     }
@@ -783,6 +844,206 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ApplyHotkeys()
+    {
+        IReadOnlyList<string> refused = _hotkeys?.Apply(_settings.GlobalHotkeysEnabled, _settings.Hotkeys) ?? [];
+        if (refused.Count > 0)
+        {
+            string message = UiText.T("Another program already uses: {0}", string.Join(", ", refused));
+            _diagnostics.Record("SYS", "hotkeys", message);
+            _trayIcon?.ShowNotification("Nothing Ear (PC)", message, System.Windows.Forms.ToolTipIcon.Warning);
+        }
+    }
+
+    private async Task RunHotkeyActionAsync(string action)
+    {
+        switch (action)
+        {
+            case HotkeyActions.ToggleFlyout:
+                _flyoutWindow?.ToggleNearCursor();
+                break;
+            case HotkeyActions.CycleAnc:
+                await CycleAncAsync();
+                break;
+            case HotkeyActions.AncOn:
+                await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = "on" });
+                break;
+            case HotkeyActions.Transparency:
+                await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = "transparency" });
+                break;
+            case HotkeyActions.AncOff:
+                await DispatchFlyoutCommandAsync(new { action = "setAncMode", mode = "off" });
+                break;
+            case HotkeyActions.ToggleBass:
+                await DispatchFlyoutCommandAsync(new { action = "toggleBassEnhance" });
+                break;
+            case HotkeyActions.ToggleLowLatency:
+                await DispatchFlyoutCommandAsync(new { action = "toggleLowLatency" });
+                break;
+            case HotkeyActions.NextEqProfile:
+                await SelectNextEqProfileAsync();
+                break;
+        }
+    }
+
+    private async Task SelectNextEqProfileAsync()
+    {
+        FlyoutEqualizerState eq = _latestFlyoutState.Equalizer;
+        if (_settings.EqProfiles.Count == 0 || eq.AdvancedIndex is not int advanced)
+        {
+            return;
+        }
+        bool advancedActive = eq.Modes.Any(m => m.Index == advanced && m.IsActive);
+        int current = advancedActive
+            ? _settings.EqProfiles.FindIndex(p => EqProfileFormat.BandsEqual(p.Bands, eq.AdvancedBands))
+            : -1;
+        EqProfile next = _settings.EqProfiles[(current + 1) % _settings.EqProfiles.Count];
+        if (EqProfileFormat.Normalize(next.Bands) is { } bands)
+        {
+            await DispatchFlyoutCommandAsync(new { action = "applyEq", preset = advanced, bands });
+            _trayIcon?.ShowNotification("Nothing Ear (PC)", $"EQ: {next.Name}");
+        }
+    }
+
+    private void TrackConnection(bool connected)
+    {
+        if (!connected)
+        {
+            _connectedSinceUtc = null;
+        }
+        else if (_connectedSinceUtc is null)
+        {
+            _connectedSinceUtc = DateTime.UtcNow;
+            _profileController.Invalidate();
+            _personalSoundGuard?.Reset();
+            _nextPersonalSoundReadUtc = DateTime.UtcNow.AddSeconds(4);
+        }
+    }
+
+    private void UpdateAudioStatus()
+    {
+        A2dpStatus? audio = _latestFlyoutState.IsConnected ? A2dpStatusReader.Read(Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress) : null;
+        if (audio == _audioStatus)
+        {
+            return;
+        }
+        _audioStatus = audio;
+        AudioPill.Visibility = audio is null ? Visibility.Collapsed : Visibility.Visible;
+        AudioText.Text = audio is null ? "" : audio.Summary + (audio.IsReduced ? " ↓" : "");
+        AudioPill.ToolTip = audio is null ? null
+            : audio.IsReduced ? $"{audio.Details}\n{UiText.T("The driver lowered the quality because the Bluetooth signal cannot keep up.")}"
+            : audio.Details;
+        _flyoutWindow?.UpdateAudio(audio);
+    }
+
+    private async Task RequestPersonalSoundReadingAsync()
+    {
+        if (_connectedSinceUtc is null || DateTime.UtcNow < _nextPersonalSoundReadUtc)
+        {
+            return;
+        }
+        _nextPersonalSoundReadUtc = DateTime.UtcNow.AddSeconds(10);
+        await DispatchFlyoutCommandAsync(new { action = "readPersonalSound" });
+    }
+
+    private void HandlePersonalSound(bool changedByUser, bool enabled)
+    {
+        FlyoutState state = _latestFlyoutState;
+        if (!state.IsConnected)
+        {
+            return;
+        }
+        _personalSoundGuard ??= new PersonalSoundGuard(_settings.PersonalSoundExpected);
+        string device = $"{state.ModelBase}|{state.DeviceName}";
+        bool? before = _settings.PersonalSoundExpected.TryGetValue(device, out bool old) ? old : null;
+        var action = PersonalSoundAction.None;
+        if (changedByUser)
+        {
+            _personalSoundGuard.UserChanged(device, enabled, DateTime.UtcNow);
+        }
+        else
+        {
+            action = _personalSoundGuard.DeviceReported(device, enabled, _settings.PersonalSoundGuardEnabled, DateTime.UtcNow);
+        }
+
+        bool? after = _settings.PersonalSoundExpected.TryGetValue(device, out bool now) ? now : null;
+        if (before != after)
+        {
+            lock (_settingsLock)
+            {
+                AppSettingsStore.Save(_environment, _settings);
+            }
+        }
+        if (action == PersonalSoundAction.None)
+        {
+            return;
+        }
+
+        _diagnostics.Record("SYS", "personal-sound", action.ToString());
+        if (action == PersonalSoundAction.Restore)
+        {
+            _ = DispatchFlyoutCommandAsync(new { action = "setPersonalSound", enabled = true });
+            return;
+        }
+        bool restored = action == PersonalSoundAction.Restored;
+        _trayIcon?.ShowNotification("Nothing Ear (PC)",
+            UiText.T(restored
+                ? "The personal sound profile switched off by itself. It is on again."
+                : "The personal sound profile keeps switching off. LDAC may be blocking it."),
+            restored ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
+    }
+
+    private async Task CheckAppProfilesAsync()
+    {
+        // Follow the active window even while disconnected, so the right profile applies on connect.
+        // A window must stay active for two checks, which ignores quick Alt+Tab passes.
+        string? program = ProgramMonitor.GetForegroundProgram();
+        bool isOwnWindow = string.Equals(program, Path.GetFileNameWithoutExtension(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase);
+        if (program is not null && !isOwnWindow)
+        {
+            if (string.Equals(program, _candidateProgram, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastExternalProgram = program;
+            }
+            _candidateProgram = program;
+        }
+
+        // Right after connecting the page still shows defaults; wait until real values were read.
+        if (_connectedSinceUtc is not { } since || (DateTime.UtcNow - since).TotalSeconds < 3)
+        {
+            return;
+        }
+
+        AppProfile? match = null;
+        if (_settings.AppProfilesEnabled && _settings.AppProfiles.Count > 0)
+        {
+            IReadOnlySet<string> running = _settings.AppProfiles.Any(p => p.Enabled && p.Trigger == AppProfile.TriggerRunning)
+                ? ProgramMonitor.GetRunningPrograms()
+                : new HashSet<string>();
+            match = AppProfile.FindMatch(_settings.AppProfiles, _lastExternalProgram, running);
+        }
+        await ApplyAppProfileAsync(match);
+    }
+
+    private async Task ApplyAppProfileAsync(AppProfile? profile)
+    {
+        FlyoutState state = _latestFlyoutState;
+        string? previousId = _profileController.ActiveProfileId;
+        HeadphoneSettings wanted = profile is null
+            ? HeadphoneSettings.Nothing
+            : HeadphoneSettings.FromProfile(profile, _settings.EqProfiles, state);
+        HeadphoneSettings change = _profileController.Evaluate(
+            profile?.Id, wanted, HeadphoneSettings.FromState(state), $"{state.ModelBase}|{state.DeviceName}");
+        if (previousId != profile?.Id)
+        {
+            _diagnostics.Record("SYS", "profile", profile is null ? "No program profile active." : $"Program profile: {profile.Name}");
+        }
+        foreach (object command in change.ToCommands())
+        {
+            await DispatchFlyoutCommandAsync(command);
+        }
+    }
+
     private async Task CycleAncAsync()
     {
         if (!_latestFlyoutState.IsConnected || !_latestFlyoutState.Anc.Supported)
@@ -808,22 +1069,58 @@ public partial class MainWindow : Window
         foreach (var alert in _lowBatteryMonitor.Evaluate(state, _settings.LowBatteryThreshold))
         {
             string title = LocalizationService.Get("low_battery_title", _settings.Language, alert.DeviceName);
-            string body = LocalizationService.Get("low_battery_body", _settings.Language, alert.Component, alert.Percent);
+            string body = LocalizationService.Get("low_battery_body", _settings.Language, UiText.T(alert.Component), alert.Percent);
             _trayIcon?.ShowNotification(title, body, System.Windows.Forms.ToolTipIcon.Warning);
             _diagnostics.Record("BAT", alert.Component, $"{alert.DeviceName} dropped to {alert.Percent}%");
         }
     }
 
-    private async Task CheckForUpdatesOnStartupAsync()
+    private async Task RunUpdateMonitorAsync(CancellationToken token)
+    {
+        try
+        {
+            while (_settings.CheckForUpdates && !await CheckForUpdatesAsync(token))
+            {
+                await Task.Delay(TimeSpan.FromHours(24), token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Installs the downloaded version now and starts it again.</summary>
+    public void RestartToUpdate(string readyUpdate)
+    {
+        PortableUpdater.StartApply(readyUpdate, Environment.ProcessPath!, startMinimized: false);
+        ForceExit();
+    }
+
+    /// <summary>Returns true once the user was told about a new version.</summary>
+    private async Task<bool> CheckForUpdatesAsync(CancellationToken token)
     {
         string current = AppThemeService.GetAppVersion();
-        var result = await UpdateChecker.CheckForUpdateAsync(current);
+        var result = await UpdateChecker.CheckForUpdateAsync(current, cancellationToken: token);
         if (result.Success && result.UpdateAvailable && result.LatestVersion is not null)
         {
             string msg = LocalizationService.Get("update_available", _settings.Language, result.LatestVersion);
+            if (_environment.IsPortable && result.DownloadUrl is not null)
+            {
+                try
+                {
+                    await new PortableUpdater(_environment.DataDirectory).DownloadAsync(result, token: token);
+                    msg = UiText.T("Version {0} is downloaded. It will be installed the next time the app starts.", result.LatestVersion);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                {
+                    _diagnostics.Record("UPD", "download", ex.Message);
+                }
+            }
             _diagnostics.Record("UPD", "github", msg);
             Dispatcher.Invoke(() => _trayIcon?.ShowNotification("Nothing Ear (PC)", msg));
+            return true;
         }
+        return false;
     }
 
     private async Task DispatchFlyoutCommandAsync(object command)
@@ -869,13 +1166,13 @@ public partial class MainWindow : Window
         {
             RootBorder.BorderThickness = new Thickness(7);
             MaximizeButton.Content = "\uE923";
-            MaximizeButton.ToolTip = "Restore";
+            MaximizeButton.ToolTip = UiText.T("Restore");
         }
         else
         {
             RootBorder.BorderThickness = new Thickness(1);
             MaximizeButton.Content = "\uE922";
-            MaximizeButton.ToolTip = "Maximize";
+            MaximizeButton.ToolTip = UiText.T("Maximize");
         }
     }
 
@@ -1099,7 +1396,7 @@ public partial class MainWindow : Window
         }
 
         ThemeToggleIcon.Text = isLight ? "\uE708" : "\uE706";
-        ThemeToggleButton.ToolTip = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
+        ThemeToggleButton.ToolTip = UiText.T(isLight ? "Switch to Dark Mode" : "Switch to Light Mode");
 
         WebView.DefaultBackgroundColor = isLight
             ? System.Drawing.Color.FromArgb(0xF4, 0xF4, 0xF6)
@@ -1115,6 +1412,31 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ProfilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Release the shortcuts so they can be typed into the editor.
+        _hotkeys?.Apply(false, _settings.Hotkeys);
+        var dialog = new ProfilesDialog(_settings, () => _latestFlyoutState, eq =>
+        {
+            foreach (object command in new HeadphoneSettings(null, null, null, eq).ToCommands())
+            {
+                _ = DispatchFlyoutCommandAsync(command);
+            }
+        })
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            lock (_settingsLock)
+            {
+                AppSettingsStore.Save(_environment, _settings);
+            }
+            _profileController.Invalidate();
+        }
+        ApplyHotkeys();
+    }
+
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsDialog();
 
     private void OpenSettingsDialog()
@@ -1126,7 +1448,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() == true)
         {
             ApplyTheme(_settings.IsLightTheme, animate: true);
-            _hotkeys?.SetEnabled(_settings.GlobalHotkeysEnabled);
+            ApplyHotkeys();
         }
 
         if (WebView.CoreWebView2 is not null)

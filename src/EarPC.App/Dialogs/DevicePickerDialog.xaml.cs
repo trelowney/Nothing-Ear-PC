@@ -81,7 +81,7 @@ public partial class DevicePickerDialog : Window
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshButton.IsEnabled = false;
-        RefreshButton.Content = "Scanning...";
+        RefreshButton.Content = UiText.T("Scanning...");
         try
         {
             IReadOnlyList<BluetoothDeviceChoice> refreshed = await _refreshAsync();
@@ -89,7 +89,7 @@ public partial class DevicePickerDialog : Window
         }
         finally
         {
-            RefreshButton.Content = "Refresh";
+            RefreshButton.Content = UiText.T("Refresh");
             RefreshButton.IsEnabled = true;
         }
     }
@@ -131,7 +131,7 @@ public partial class DevicePickerDialog : Window
         public BluetoothDeviceChoice Choice { get; }
         public string DeviceName => Choice.DeviceName;
         public string BluetoothAddress => Choice.BluetoothAddress;
-        public string StatusLabel => Choice.IsConnected ? "CONNECTED" : "PAIRED";
+        public string StatusLabel => Choice.IsConnected ? UiText.T("CONNECTED") : UiText.T("PAIRED");
         public Brush StatusBackground => Choice.IsConnected ? ConnectedBg : PairedBg;
         public Brush StatusForeground => Choice.IsConnected ? ConnectedFg : PairedFg;
     }

@@ -269,6 +269,8 @@ public static class IpcCommandProtocol
     {
         return request.Command.ToUpperInvariant() switch
         {
+            CmdAnc when request.Value == "adaptive" =>
+                new { action = "setAnc", value = "adaptive" },
             CmdAnc when request.Value is not null =>
                 new { action = "setAncMode", mode = request.Value },
             CmdAncStrength when request.Value is not null =>

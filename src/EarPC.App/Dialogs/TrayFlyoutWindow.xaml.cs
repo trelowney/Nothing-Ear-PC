@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using EarPC.App.Services;
 using EarPC.Bluetooth;
+using static EarPC.Bluetooth.UiText;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
 
@@ -67,6 +68,19 @@ public partial class TrayFlyoutWindow : Window
         ApplyState(_state);
     }
 
+    private A2dpStatus? _audio;
+
+    private string HeaderStatus(bool connected) =>
+        !connected ? T("Disconnected") : _audio is null ? T("Connected") : _audio.Summary;
+
+    /// <summary>Shows the live codec and bitrate in place of "Connected" while audio is streaming.</summary>
+    public void UpdateAudio(A2dpStatus? audio)
+    {
+        _audio = audio;
+        HeaderStatusText.Text = HeaderStatus(_state.IsConnected);
+        HeaderStatusText.ToolTip = audio?.Details;
+    }
+
     public void UpdateState(FlyoutState state)
     {
         _state = state ?? FlyoutState.Disconnected;
@@ -123,7 +137,7 @@ public partial class TrayFlyoutWindow : Window
 
         AppThemeService.CrossFadeIconPair(FlyoutDarkLogoImg, FlyoutLightLogoImg, isLight, effectiveAnimate);
         FlyoutThemeToggleIcon.Text = isLight ? "\uE708" : "\uE706";
-        FlyoutThemeToggleBtn.ToolTip = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
+        FlyoutThemeToggleBtn.ToolTip = T(isLight ? "Switch to Dark Mode" : "Switch to Light Mode");
         ApplyState(_state);
     }
 
@@ -234,7 +248,7 @@ public partial class TrayFlyoutWindow : Window
         try
         {
             HeaderDeviceName.Text = string.IsNullOrWhiteSpace(s.DeviceName) ? "Nothing Ear (PC)" : s.DeviceName;
-            HeaderStatusText.Text = s.IsConnected ? "Connected" : "Disconnected";
+            HeaderStatusText.Text = HeaderStatus(s.IsConnected);
             HeaderStatusText.Foreground = s.IsConnected ? _statusConnectedFg : _textMuted;
 
             // Battery card
@@ -307,7 +321,7 @@ public partial class TrayFlyoutWindow : Window
                 BassSlider.Maximum = s.Bass.MaxLevel;
                 BassSlider.Value = Math.Clamp(s.Bass.Level, s.Bass.MinLevel, s.Bass.MaxLevel);
                 BassSlider.IsEnabled = s.Bass.Enabled || s.Bass.ThreeStage;
-                BassLevelLabel.Text = s.Bass.Enabled ? $"Level {s.Bass.Level}" : "Off";
+                BassLevelLabel.Text = s.Bass.Enabled ? T("Level {0}", s.Bass.Level) : T("Off");
             }
 
             // Quick Settings View
@@ -315,22 +329,22 @@ public partial class TrayFlyoutWindow : Window
             ApplyQuickTile(QsInEarBtn, QsInEarIconBox, QsInEarIcon, QsInEarTitle, QsInEarSub,
                 enabled: s.IsConnected && qs.InEarSupported,
                 active: qs.InEarEnabled,
-                subText: qs.InEarEnabled ? "On" : "Off");
+                subText: qs.InEarEnabled ? T("On") : T("Off"));
 
             ApplyQuickTile(QsLowLatencyBtn, QsLowLatencyIconBox, QsLowLatencyIcon, QsLowLatencyTitle, QsLowLatencySub,
                 enabled: s.IsConnected && qs.LowLatencySupported,
                 active: qs.LowLatencyEnabled,
-                subText: qs.LowLatencyEnabled ? "On" : "Off");
+                subText: qs.LowLatencyEnabled ? T("On") : T("Off"));
 
             ApplyQuickTile(QsSpatialBtn, QsSpatialIconBox, QsSpatialIcon, QsSpatialTitle, QsSpatialSub,
                 enabled: s.IsConnected && qs.SpatialAudioSupported,
                 active: qs.SpatialAudioIndex > 0,
-                subText: qs.SpatialAudioSupported ? qs.SpatialAudioName : "Off");
+                subText: qs.SpatialAudioSupported ? T(qs.SpatialAudioName) : T("Off"));
 
             int connectedDualCount = qs.DualConnectDevices.Count(d => d.IsConnected);
             string dualSub = !qs.DualConnectEnabled
-                ? "Off"
-                : qs.DualConnectDevices.Count > 0 ? $"{connectedDualCount} of 2 connected" : "On";
+                ? T("Off")
+                : qs.DualConnectDevices.Count > 0 ? T("{0} of 2 connected", connectedDualCount) : T("On");
 
             ApplyQuickTile(QsDualBtn, QsDualIconBox, QsDualIcon, QsDualTitle, QsDualSub,
                 enabled: s.IsConnected && qs.DualConnectSupported,
@@ -344,7 +358,7 @@ public partial class TrayFlyoutWindow : Window
             QsFindIcon.Foreground = qs.IsRinging && _isLightTheme ? _textDark : _textLight;
             QsFindTitle.Foreground = qs.IsRinging && _isLightTheme ? _textDark : _textLight;
             QsFindSub.Foreground = qs.IsRinging && _isLightTheme ? _textDarkMuted : _textMuted;
-            QsFindSub.Text = qs.IsRinging ? "Stop sound" : "Play sound";
+            QsFindSub.Text = T(qs.IsRinging ? "Stop sound" : "Play sound");
 
             DualDevicesSection.Visibility = s.IsConnected && qs.DualConnectSupported && qs.DualConnectEnabled
                 ? Visibility.Visible
@@ -352,7 +366,7 @@ public partial class TrayFlyoutWindow : Window
 
             if (DualDevicesSection.Visibility == Visibility.Visible)
             {
-                DualCountText.Text = $"{connectedDualCount} of 2 connected";
+                DualCountText.Text = T("{0} of 2 connected", connectedDualCount);
                 bool atCap = connectedDualCount >= 2;
                 var items = qs.DualConnectDevices
                     .Select(d => new DualDeviceItemVm(d, atCap, _dualConnectedBg, _iconBoxIdle, _statusConnectedFg, _textMuted))
@@ -363,7 +377,7 @@ public partial class TrayFlyoutWindow : Window
             }
 
             QsFirmwareText.Text = string.IsNullOrWhiteSpace(s.Firmware) ? "—" : s.Firmware;
-            QsAppVersionText.Text = $"App version {AppThemeService.GetAppVersion()}";
+            QsAppVersionText.Text = T("App version {0}", AppThemeService.GetAppVersion());
 
             // Equalizer View
             var eqItems = s.Equalizer.Modes
@@ -374,8 +388,8 @@ public partial class TrayFlyoutWindow : Window
             EqModesItemsControl.Visibility = hasEq ? Visibility.Visible : Visibility.Collapsed;
             EqEmptyText.Visibility = hasEq ? Visibility.Collapsed : Visibility.Visible;
             EqSubtitleText.Text = hasEq
-                ? $"{s.DeviceName} · Select an equalizer preset"
-                : "Connect a supported device to switch equalizer modes.";
+                ? $"{s.DeviceName} · {T("Select an equalizer preset")}"
+                : T("Connect a supported device to switch equalizer modes.");
         }
         finally
         {
@@ -509,7 +523,7 @@ public partial class TrayFlyoutWindow : Window
             return;
         }
         int level = (int)Math.Round(e.NewValue);
-        BassLevelLabel.Text = $"Level {level}";
+        BassLevelLabel.Text = T("Level {0}", level);
         _pendingBassLevel = level;
         if (_bassDebounceTimer is null)
         {
@@ -554,12 +568,12 @@ public partial class TrayFlyoutWindow : Window
         public DualDeviceItemVm(FlyoutDualDevice device, bool atCap, Brush connectedBg, Brush idleBg, Brush connectedFg, Brush mutedFg)
         {
             Mac = device.Mac;
-            Name = device.Name;
+            Name = T(device.Name);
             IsConnected = device.IsConnected;
             CanToggle = device.IsConnected || !atCap;
             StatusText = device.IsConnected
-                ? (device.IsSelf ? "This PC · Connected" : "Connected")
-                : "Not connected";
+                ? T(device.IsSelf ? "This PC · Connected" : "Connected")
+                : T("Not connected");
             IconGlyph = device.IsSelf ? "\uE7F8" : "\uE702";
             IconBg = device.IsConnected ? connectedBg : idleBg;
             IconFg = device.IsConnected ? connectedFg : mutedFg;

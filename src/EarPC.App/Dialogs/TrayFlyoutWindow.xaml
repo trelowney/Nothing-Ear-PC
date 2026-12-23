@@ -225,11 +225,11 @@
                             Padding="11,0"
                             Cursor="Hand"
                             FocusVisualStyle="{x:Null}"
-                            Click="OpenMainApp_Click">
+                            Content="Open App" Click="OpenMainApp_Click">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border x:Name="Bd" Background="{DynamicResource FlyoutBtnBgBrush}" BorderBrush="{DynamicResource FlyoutBtnBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                                    <TextBlock Text="Open App" FontSize="10.5" Foreground="{DynamicResource FlyoutTextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{TemplateBinding Content}" FontSize="10.5" Foreground="{DynamicResource FlyoutTextSecondaryBrush}" VerticalAlignment="Center" />
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">

@@ -6,7 +6,7 @@ Only the latest released version of **Nothing Ear (PC)** receives security fixes
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability (for example, in the WebView2/WebKitGTK message bridge, D-Bus/RFCOMM handling, packaging scripts, or installer), please report it privately via [GitHub Security Advisories](https://github.com/MR-1124/Nothing-Ear-PC/security/advisories/new) rather than opening a public issue.
+If you discover a security vulnerability (for example, in the WebView2/WebKitGTK message bridge, D-Bus/RFCOMM handling, packaging scripts, or installer), please report it privately via [GitHub Security Advisories](https://github.com/trelowney/Nothing-Ear-PC/security/advisories/new) rather than opening a public issue.
 
 Please include:
 

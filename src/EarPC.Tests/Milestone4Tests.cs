@@ -102,6 +102,11 @@ public sealed class Milestone4Tests
         Assert.True(sameResult.Success);
         Assert.False(sameResult.UpdateAvailable);
 
+        using var noReleaseClient = new HttpClient(new StubHandler(HttpStatusCode.NotFound, "{}"));
+        var noReleaseResult = await UpdateChecker.CheckForUpdateAsync("2.0.0", noReleaseClient);
+        Assert.True(noReleaseResult.Success);
+        Assert.False(noReleaseResult.UpdateAvailable);
+
         using var errorClient = new HttpClient(new StubHandler(HttpStatusCode.InternalServerError, "{}"));
         var errorResult = await UpdateChecker.CheckForUpdateAsync("2.0.0", errorClient);
         Assert.False(errorResult.Success);
@@ -140,6 +145,8 @@ public sealed class Milestone4Tests
     [Fact]
     public void LocalizationService_ResolvesLanguagesAndFallsBackToEnglish()
     {
+        // Unknown languages follow the Windows language, so pin it for this test.
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         Assert.Equal("Disconnected", LocalizationService.Get("tray_disconnected", "en"));
         Assert.Equal("Desconectado", LocalizationService.Get("tray_disconnected", "es"));
         Assert.Equal("Déconnecté", LocalizationService.Get("tray_disconnected", "fr"));

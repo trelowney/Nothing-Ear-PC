@@ -58,7 +58,9 @@ public sealed record FlyoutQuickSettingsState(
 
 public sealed record FlyoutEqualizerState(
     [property: JsonPropertyName("supported")] bool Supported,
-    [property: JsonPropertyName("modes")] IReadOnlyList<FlyoutEqMode> Modes);
+    [property: JsonPropertyName("modes")] IReadOnlyList<FlyoutEqMode> Modes,
+    [property: JsonPropertyName("advancedIndex")] int? AdvancedIndex = null,
+    [property: JsonPropertyName("advancedBands")] IReadOnlyList<EqBand>? AdvancedBands = null);
 
 public sealed record FlyoutState(
     [property: JsonPropertyName("isConnected")] bool IsConnected,

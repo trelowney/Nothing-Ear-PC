@@ -8,7 +8,7 @@ namespace EarPC.Bluetooth;
 /// </summary>
 public static class LocalizationService
 {
-    public static readonly string[] SupportedLanguages = ["auto", "en", "es", "fr", "de"];
+    public static readonly string[] SupportedLanguages = ["auto", "en", "cs", "es", "fr", "de"];
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog =
         new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
@@ -26,6 +26,20 @@ public static class LocalizationService
                 ["tray_show_app"] = "Show Nothing Ear (PC)",
                 ["tray_bluetooth_settings"] = "Bluetooth Settings",
                 ["tray_quit"] = "Quit Nothing Ear (PC)"
+            },
+            ["cs"] = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["low_battery_title"] = "Slabá baterie: {0}",
+                ["low_battery_body"] = "{0}: zbývá {1} %.",
+                ["update_checking"] = "Hledám aktualizace…",
+                ["update_available"] = "Je k dispozici aktualizace: v{0}",
+                ["update_up_to_date"] = "Aktuální verze (v{0})",
+                ["update_failed"] = "Kontrola aktualizací selhala: {0}",
+                ["tray_disconnected"] = "Odpojeno",
+                ["tray_open_panel"] = "Otevřít panel",
+                ["tray_show_app"] = "Zobrazit Nothing Ear (PC)",
+                ["tray_bluetooth_settings"] = "Nastavení Bluetooth",
+                ["tray_quit"] = "Ukončit Nothing Ear (PC)"
             },
             ["es"] = new Dictionary<string, string>(StringComparer.Ordinal)
             {

@@ -1,26 +1,18 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using EarPC.Bluetooth;
 
 namespace EarPC.App.Services;
 
 /// <summary>
-/// Registers opt-in system-wide Windows hotkeys (Ctrl+Alt+A/B/F) via Win32 RegisterHotKey.
+/// Registers opt-in, user-configurable system-wide hotkeys via Win32 RegisterHotKey.
 /// </summary>
-internal sealed class GlobalHotkeyService : IDisposable
+internal sealed class GlobalHotkeyService(Window window) : IDisposable
 {
     private const int WmHotkey = 0x0312;
-    private const uint ModAlt = 0x0001;
-    private const uint ModControl = 0x0002;
     private const uint ModNoRepeat = 0x4000;
-
-    private const int IdCycleAnc = 0x4101;
-    private const int IdToggleBass = 0x4102;
-    private const int IdToggleFlyout = 0x4103;
-
-    private const uint VkA = 0x41;
-    private const uint VkB = 0x42;
-    private const uint VkF = 0x46;
+    private const int FirstId = 0x4101;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -28,100 +20,62 @@ internal sealed class GlobalHotkeyService : IDisposable
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
-    private readonly Window _window;
+    private readonly Dictionary<int, string> _registered = [];
     private HwndSource? _source;
-    private bool _registered;
+    private IntPtr _handle;
 
-    public event Action? CycleAncRequested;
-    public event Action? ToggleBassRequested;
-    public event Action? ToggleFlyoutRequested;
+    public event Action<string>? ActionRequested;
 
-    public bool IsRegistered => _registered;
-
-    public GlobalHotkeyService(Window window)
+    /// <summary>Replaces all registrations. Returns shortcuts Windows refused, usually because another program owns them.</summary>
+    public IReadOnlyList<string> Apply(bool enabled, IReadOnlyDictionary<string, string> hotkeys)
     {
-        _window = window;
-    }
-
-    public void SetEnabled(bool enabled)
-    {
-        if (enabled)
+        Unregister();
+        var refused = new List<string>();
+        _handle = new WindowInteropHelper(window).Handle;
+        if (!enabled || _handle == IntPtr.Zero || HwndSource.FromHwnd(_handle) is not { } source)
         {
-            Register();
-        }
-        else
-        {
-            Unregister();
-        }
-    }
-
-    private void Register()
-    {
-        if (_registered)
-        {
-            return;
+            return refused;
         }
 
-        var helper = new WindowInteropHelper(_window);
-        if (helper.Handle == IntPtr.Zero)
-        {
-            return;
-        }
-
-        _source ??= HwndSource.FromHwnd(helper.Handle);
-        if (_source is null)
-        {
-            return;
-        }
-
+        _source = source;
         _source.AddHook(WndProc);
-        const uint mods = ModControl | ModAlt | ModNoRepeat;
-        RegisterHotKey(helper.Handle, IdCycleAnc, mods, VkA);
-        RegisterHotKey(helper.Handle, IdToggleBass, mods, VkB);
-        RegisterHotKey(helper.Handle, IdToggleFlyout, mods, VkF);
-        _registered = true;
+        for (int i = 0; i < HotkeyActions.All.Count; i++)
+        {
+            string action = HotkeyActions.All[i].Id;
+            if (!HotkeyGesture.TryParse(HotkeyActions.Resolve(hotkeys, action), out HotkeyGesture? gesture))
+            {
+                continue;
+            }
+            if (RegisterHotKey(_handle, FirstId + i, gesture!.Modifiers | ModNoRepeat, gesture.VirtualKey))
+            {
+                _registered[FirstId + i] = action;
+            }
+            else
+            {
+                refused.Add(gesture.ToString());
+            }
+        }
+        return refused;
     }
 
     private void Unregister()
     {
-        if (!_registered)
+        foreach (int id in _registered.Keys)
         {
-            return;
+            UnregisterHotKey(_handle, id);
         }
-
-        var helper = new WindowInteropHelper(_window);
-        if (helper.Handle != IntPtr.Zero)
-        {
-            UnregisterHotKey(helper.Handle, IdCycleAnc);
-            UnregisterHotKey(helper.Handle, IdToggleBass);
-            UnregisterHotKey(helper.Handle, IdToggleFlyout);
-        }
-
+        _registered.Clear();
         _source?.RemoveHook(WndProc);
-        _registered = false;
+        _source = null;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmHotkey)
+        if (msg == WmHotkey && _registered.TryGetValue(wParam.ToInt32(), out string? action))
         {
-            switch (wParam.ToInt32())
-            {
-                case IdCycleAnc:
-                    CycleAncRequested?.Invoke();
-                    handled = true;
-                    break;
-                case IdToggleBass:
-                    ToggleBassRequested?.Invoke();
-                    handled = true;
-                    break;
-                case IdToggleFlyout:
-                    ToggleFlyoutRequested?.Invoke();
-                    handled = true;
-                    break;
-            }
+            handled = true;
+            ActionRequested?.Invoke(action);
         }
-
         return IntPtr.Zero;
     }
 

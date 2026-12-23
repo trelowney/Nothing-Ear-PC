@@ -6,6 +6,7 @@ using System.Windows.Media;
 using EarPC.App.Interop;
 using EarPC.App.Services;
 using EarPC.Bluetooth;
+using static EarPC.Bluetooth.UiText;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
 
@@ -52,21 +53,28 @@ public partial class SettingsDialog : Window
         CloseToTrayCheck.IsChecked = _settings.CloseToTray;
         MinimizeToTrayCheck.IsChecked = _settings.MinimizeToTray;
         CheckForUpdatesCheck.IsChecked = _settings.CheckForUpdates;
+        if (!_environment.IsPortable)
+        {
+            // Only portable copies can replace themselves; installed ones just announce the new version.
+            CheckForUpdatesCheck.Content = T("Check GitHub for updates on startup");
+        }
         LowBatteryAlertsCheck.IsChecked = _settings.LowBatteryAlertsEnabled;
-        LowBatteryAlertsCheck.Content = $"Notify on low battery (≤ {_settings.LowBatteryThreshold}%)";
+        LowBatteryAlertsCheck.Content = T("Notify on low battery (≤ {0}%)", _settings.LowBatteryThreshold);
         GlobalHotkeysCheck.IsChecked = _settings.GlobalHotkeysEnabled;
+        PersonalSoundGuardCheck.IsChecked = _settings.PersonalSoundGuardEnabled;
         LanguageComboBox.ItemsSource = LocalizationService.SupportedLanguages;
         LanguageComboBox.SelectedItem = LocalizationService.SupportedLanguages.Contains(_settings.Language, StringComparer.OrdinalIgnoreCase)
             ? _settings.Language.ToLowerInvariant()
             : "auto";
         DarkModeRadio.IsChecked = !_settings.IsLightTheme;
         LightModeRadio.IsChecked = _settings.IsLightTheme;
+        LanguageComboBox.ToolTip = T("The new language is used after the app restarts.");
         _initializing = false;
 
         string appVersion = AppThemeService.GetAppVersion();
         SettingsVersionText.Text = $"v{appVersion}";
         FooterVersionText.Text = $" · v{appVersion}";
-        string modeLabel = _environment.IsPortable ? "Portable" : "Installed";
+        string modeLabel = _environment.IsPortable ? T("Portable") : T("Installed");
         StorageSummaryText.Text = $"{modeLabel} · v{appVersion} · {_environment.DataDirectory}";
         RefreshRememberedDeviceText();
         ApplyConsoleWrap();
@@ -119,18 +127,18 @@ public partial class SettingsDialog : Window
         int count = _settings.RememberedDevices.Count;
         if (string.IsNullOrWhiteSpace(_settings.LastDeviceAddress) && count == 0)
         {
-            RememberedDeviceText.Text = "Remembered devices: None";
+            RememberedDeviceText.Text = T("Remembered devices: None");
             ForgetDeviceButton.IsEnabled = false;
         }
         else if (!string.IsNullOrWhiteSpace(_settings.LastDeviceAddress))
         {
-            string extra = count > 1 ? $" (+{count - 1} more)" : "";
-            RememberedDeviceText.Text = $"Last: {_settings.LastDeviceName} ({_settings.LastDeviceAddress}){extra}";
+            string extra = count > 1 ? $" (+{count - 1})" : "";
+            RememberedDeviceText.Text = T("Last: {0}", $"{_settings.LastDeviceName} ({_settings.LastDeviceAddress}){extra}");
             ForgetDeviceButton.IsEnabled = true;
         }
         else
         {
-            RememberedDeviceText.Text = $"Remembered devices: {count}";
+            RememberedDeviceText.Text = T("Remembered devices: {0}", count);
             ForgetDeviceButton.IsEnabled = true;
         }
     }
@@ -172,7 +180,7 @@ public partial class SettingsDialog : Window
 
         if (filtered.Count == 0)
         {
-            doc.Blocks.Add(new Paragraph(new Run("(No matching Bluetooth activity recorded yet)"))
+            doc.Blocks.Add(new Paragraph(new Run(T("(No matching Bluetooth activity recorded yet)")))
             {
                 Foreground = timeBrush,
                 Margin = new Thickness(0, 4, 0, 0)
@@ -254,11 +262,15 @@ public partial class SettingsDialog : Window
         else if (result.UpdateAvailable && result.LatestVersion is not null)
         {
             UpdateStatusText.Text = LocalizationService.Get("update_available", lang, result.LatestVersion);
-            if (!string.IsNullOrWhiteSpace(result.ReleaseUrl) && Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            if (_environment.IsPortable && result.DownloadUrl is not null)
+            {
+                await InstallUpdateAsync(result);
+            }
+            else if (!string.IsNullOrWhiteSpace(result.ReleaseUrl) && Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
             {
                 var open = System.Windows.MessageBox.Show(
                     this,
-                    $"A newer version (v{result.LatestVersion}) is available. Open the GitHub release page?",
+                    T("A newer version (v{0}) is available. Open the GitHub release page?", result.LatestVersion),
                     "Nothing Ear (PC) — Update Available",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Information);
@@ -276,6 +288,38 @@ public partial class SettingsDialog : Window
         CheckUpdatesButton.IsEnabled = true;
     }
 
+    private async Task InstallUpdateAsync(UpdateCheckResult update)
+    {
+        var updater = new PortableUpdater(_environment.DataDirectory);
+        try
+        {
+            UpdateStatusText.Text = T("Downloading version {0}...", update.LatestVersion!);
+            await updater.DownloadAsync(update);
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Text = T("The update could not be downloaded: {0}", ex.Message);
+            return;
+        }
+
+        UpdateStatusText.Text = T("Version {0} is downloaded. It will be installed the next time the app starts.", update.LatestVersion!);
+        if (!IsVisible || Owner is not MainWindow main || updater.FindReady(update.CurrentVersion) is not { } ready)
+        {
+            return;
+        }
+        var restart = System.Windows.MessageBox.Show(
+            this,
+            T("Version {0} is ready. Restart the app and install it now?", update.LatestVersion!),
+            "Nothing Ear (PC)",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (restart == MessageBoxResult.Yes)
+        {
+            Close();
+            main.RestartToUpdate(ready);
+        }
+    }
+
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
         _settings.StartWithWindows = StartWithWindowsCheck.IsChecked == true;
@@ -285,6 +329,7 @@ public partial class SettingsDialog : Window
         _settings.CheckForUpdates = CheckForUpdatesCheck.IsChecked == true;
         _settings.LowBatteryAlertsEnabled = LowBatteryAlertsCheck.IsChecked == true;
         _settings.GlobalHotkeysEnabled = GlobalHotkeysCheck.IsChecked == true;
+        _settings.PersonalSoundGuardEnabled = PersonalSoundGuardCheck.IsChecked == true;
         _settings.Language = LanguageComboBox.SelectedItem as string ?? "auto";
         _settings.Theme = LightModeRadio.IsChecked == true ? "light" : "dark";
         AppSettingsStore.Save(_environment, _settings);

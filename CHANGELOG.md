@@ -2,7 +2,27 @@
 
 All notable changes to **Nothing Ear (PC)** are documented in this file.
 
-If you run into any bugs, device connection failures, or UI issues, please [open an issue on GitHub](https://github.com/MR-1124/Nothing-Ear-PC/issues/new) with your OS/distro, app version, audio device model, and **Settings → Diagnostics Log** output.
+If you run into any bugs, device connection failures, or UI issues, please [open an issue on GitHub](https://github.com/trelowney/Nothing-Ear-PC/issues/new) with your OS/distro, app version, audio device model, and **Settings → Diagnostics Log** output.
+
+---
+
+## [2.1.0] — 2026-12-23 (trelowney fork)
+
+Modified version of MR-1124/Nothing-Ear-PC v2.0.0. The additions are in the Windows app.
+
+### Added
+- Program profiles that switch noise control, bass, low latency and EQ, then restore the previous settings.
+- Saved 8-band EQ profiles with JSON import and export.
+- Configurable global keyboard shortcuts.
+- Guard that turns the personal sound profile back on when it switches off by itself.
+- Codec, bitrate, sampling rate and bit depth readout for the Alternative A2DP Driver.
+- Czech interface and a language setting.
+- Automatic updates of the portable Windows app.
+- `--anc adaptive` command.
+
+### Changed
+- Portable copies no longer start at login by default.
+- The update check uses this fork's releases and reports no update when none exist.
 
 ---
 

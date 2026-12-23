@@ -181,6 +181,29 @@
         };
     }
 
+    // Position of the "Advanced" (8-band) button, or null when the model has no such equalizer.
+    // Models with the flexible layout (supportMiddleEq) use a different band format.
+    function findAdvancedEqIndex(buttons) {
+        if (typeof currentAdvancedEQBands === "undefined" || typeof setAdvancedEQValue_BT !== "function" ||
+            (typeof supportsThirdDriverEQ === "function" && supportsThirdDriverEQ())) {
+            return null;
+        }
+        const idx = Array.from(buttons).findIndex((b) => (b.getAttribute("onclick") || "").includes("EQButtonPress(6)"));
+        return idx >= 0 ? idx : null;
+    }
+
+    // ear-web reads the stored bands only while Advanced is selected. Program profiles need them up
+    // front so the user's own curve can be put back after a profile replaced it.
+    let advancedBandsRequested = false;
+    function requestAdvancedBandsOnce() {
+        if (advancedBandsRequested || !isDeviceSessionReady() || typeof getAdvancedEQValue !== "function" ||
+            findAdvancedEqIndex(document.getElementsByClassName("eq-button")) === null) {
+            return;
+        }
+        advancedBandsRequested = true;
+        getAdvancedEQValue();
+    }
+
     function collectEqualizerState() {
         const buttons = document.getElementsByClassName("eq-button");
         const modes = [];
@@ -196,9 +219,14 @@
                 isActive: isButtonActiveWhite(btn)
             });
         }
+        const advancedIndex = findAdvancedEqIndex(buttons);
         return {
             supported: modes.length > 0,
-            modes
+            modes,
+            advancedIndex,
+            advancedBands: advancedIndex !== null && Array.isArray(currentAdvancedEQBands)
+                ? currentAdvancedEQBands.map((b) => ({ frequency: b.frequency, gain: b.gain, quality: b.quality }))
+                : null
         };
     }
 
@@ -300,6 +328,7 @@
         let batterySummary = "";
         if (isDeviceSessionReady()) {
             maybeReportRecognizedDevice(model);
+            requestAdvancedBandsOnce();
             const stereo = parsePercent(readVisibleText("battery-s"));
             const left = parsePercent(readVisibleText("battery-l"));
             const right = parsePercent(readVisibleText("battery-r"));
@@ -339,6 +368,30 @@
         }
     }
 
+    // Reports personal sound profile readings and user changes to the host, which guards the setting.
+    // Installed on the first host request, when the ear-web scripts are loaded.
+    let personalSoundHooked = false;
+    let settingPersonalSoundFromHost = false;
+    function hookPersonalSound() {
+        if (personalSoundHooked || typeof setPersonalSoundProfile_BT !== "function" ||
+            typeof setPersonalSoundProfileCheckbox !== "function") {
+            return;
+        }
+        personalSoundHooked = true;
+        const showValue = window.setPersonalSoundProfileCheckbox;
+        window.setPersonalSoundProfileCheckbox = function (enabled) {
+            showValue(enabled);
+            postToHost({ type: "personalSound", source: "device", enabled: !!enabled });
+        };
+        const setValue = window.setPersonalSoundProfile_BT;
+        window.setPersonalSoundProfile_BT = function (enabled) {
+            setValue(enabled);
+            if (!settingPersonalSoundFromHost) {
+                postToHost({ type: "personalSound", source: "user", enabled: !!enabled });
+            }
+        };
+    }
+
     function executeFlyoutCommand(cmd) {
         if (!cmd || !cmd.action) {
             return;
@@ -369,6 +422,74 @@
                         }
                     }
                     break;
+
+                // Absolute (non-toggling) variants used by program profiles and shortcuts.
+                case "setAnc":
+                    if (typeof setANC === "function") {
+                        const strengthCode = typeof modelBase !== "undefined" && modelBase === "B181"
+                            ? ({ low: 3, high: 4 }[cmd.value])
+                            : ({ high: 3, mid: 4, low: 5, adaptive: 6 }[cmd.value]);
+                        if (strengthCode !== undefined) {
+                            if (typeof lastAncMode !== "undefined") lastAncMode = "on";
+                            if (typeof lastAncStrength !== "undefined") {
+                                lastAncStrength = ({ high: 1, mid: 2, low: 3, adaptive: 4 }[cmd.value]);
+                            }
+                            if (typeof setAncToNC === "function") setAncToNC();
+                            setANC(strengthCode);
+                        } else if (cmd.value === "off" || cmd.value === "transparency") {
+                            if (typeof lastAncMode !== "undefined") lastAncMode = cmd.value;
+                            setANC(cmd.value === "transparency" ? 1 : 2);
+                        }
+                    }
+                    break;
+
+                case "setBass":
+                    if (typeof setBassEnhance === "function" && typeof cmd.level === "number") {
+                        if (cmd.level > 0) {
+                            setBassLevel(cmd.level);
+                            setBassEnhance(1, 1);
+                        } else {
+                            setBassEnhance(0, 1);
+                        }
+                    }
+                    break;
+
+                case "readPersonalSound":
+                    hookPersonalSound();
+                    if (personalSoundHooked && personalSoundProfileBackend()) {
+                        getPersonalSoundProfile();
+                    }
+                    break;
+
+                case "setPersonalSound":
+                    hookPersonalSound();
+                    if (personalSoundHooked && personalSoundProfileBackend()) {
+                        settingPersonalSoundFromHost = true;
+                        try {
+                            setPersonalSoundProfile_BT(!!cmd.enabled);
+                        } finally {
+                            settingPersonalSoundFromHost = false;
+                        }
+                        getPersonalSoundProfile();
+                    }
+                    break;
+
+                case "setLowLatency": {
+                    const el = document.getElementById("low_latency");
+                    if (el && el.checked !== !!cmd.enabled) el.click();
+                    break;
+                }
+
+                case "applyEq": {
+                    const buttons = document.getElementsByClassName("eq-button");
+                    if (Array.isArray(cmd.bands) && findAdvancedEqIndex(buttons) !== null) {
+                        setAdvancedEQValue_BT(cmd.bands);
+                    }
+                    if (typeof cmd.preset === "number" && buttons[cmd.preset]) {
+                        buttons[cmd.preset].click();
+                    }
+                    break;
+                }
 
                 case "toggleBassEnhance":
                     if (typeof setBassEnhance === "function") {
@@ -442,6 +563,7 @@
                     break;
                 }
 
+                case "setEqMode": // name sent by the --eq command line option
                 case "selectEqMode": {
                     const buttons = document.getElementsByClassName("eq-button");
                     const idx = typeof cmd.index === "number" ? cmd.index : -1;

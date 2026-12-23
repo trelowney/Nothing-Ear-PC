@@ -135,6 +135,24 @@
                                        Foreground="{DynamicResource ThemeBatteryFgBrush}"
                                        VerticalAlignment="Center" />
                         </Border>
+
+                        <Border x:Name="AudioPill"
+                                Background="{DynamicResource ThemeCardBgBrush}"
+                                BorderBrush="{DynamicResource ThemeBorderBrush}"
+                                BorderThickness="1"
+                                Height="22"
+                                CornerRadius="11"
+                                Padding="10,0"
+                                Margin="6,0,0,0"
+                                Visibility="Collapsed"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="AudioText"
+                                       FontFamily="Consolas"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource ThemeTextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </Border>
                     </StackPanel>
 
                     <!-- Right Quick Actions & Window Caption Controls -->
@@ -172,6 +190,12 @@
                                        FontSize="13"
                                        VerticalAlignment="Center" />
                         </Button>
+
+                        <Button x:Name="ProfilesButton"
+                                Style="{StaticResource TitleBarActionButtonStyle}"
+                                Content="Profiles"
+                                ToolTip="Program profiles, saved EQ and keyboard shortcuts"
+                                Click="ProfilesButton_Click" />
 
                         <Button x:Name="SettingsButton"
                                 Style="{StaticResource TitleBarActionButtonStyle}"

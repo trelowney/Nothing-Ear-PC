@@ -24,7 +24,7 @@ internal sealed class TrayIconService : IDisposable
         _darkIcon = AppThemeService.CreateTrayIconFromEmbeddedPng("dark_mode.png") ?? (Icon)SystemIcons.Application.Clone();
         _lightIcon = AppThemeService.CreateTrayIconFromEmbeddedPng("light_mode.png") ?? (Icon)_darkIcon.Clone();
 
-        _statusItem = new ToolStripMenuItem(LocalizationService.Get("tray_disconnected"))
+        _statusItem = new ToolStripMenuItem(LocalizationService.Get("tray_disconnected", UiText.LanguageSetting))
         {
             Enabled = false
         };
@@ -34,13 +34,13 @@ internal sealed class TrayIconService : IDisposable
             ShowImageMargin = false
         };
 
-        var showItem = new ToolStripMenuItem(LocalizationService.Get("tray_show_app"));
+        var showItem = new ToolStripMenuItem(LocalizationService.Get("tray_show_app", UiText.LanguageSetting));
         showItem.Click += (_, _) => ShowRequested?.Invoke();
 
-        var btItem = new ToolStripMenuItem(LocalizationService.Get("tray_bluetooth_settings"));
+        var btItem = new ToolStripMenuItem(LocalizationService.Get("tray_bluetooth_settings", UiText.LanguageSetting));
         btItem.Click += (_, _) => BluetoothSettingsRequested?.Invoke();
 
-        var exitItem = new ToolStripMenuItem(LocalizationService.Get("tray_quit"));
+        var exitItem = new ToolStripMenuItem(LocalizationService.Get("tray_quit", UiText.LanguageSetting));
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
         _menu.Items.Add(_statusItem);
@@ -78,7 +78,7 @@ internal sealed class TrayIconService : IDisposable
 
     public void UpdateStatus(string statusText)
     {
-        string clean = string.IsNullOrWhiteSpace(statusText) ? LocalizationService.Get("tray_disconnected") : statusText.Trim();
+        string clean = string.IsNullOrWhiteSpace(statusText) ? LocalizationService.Get("tray_disconnected", UiText.LanguageSetting) : statusText.Trim();
         _statusItem.Text = clean;
 
         string tooltip = $"Nothing Ear (PC) · {clean}";
