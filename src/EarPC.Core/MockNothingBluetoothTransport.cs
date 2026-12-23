@@ -244,6 +244,7 @@ public sealed class MockNothingBluetoothTransport : IBluetoothSerialTransport
             {
                 byte[]? reply = cmd switch
                 {
+                    0xC007 when Environment.GetEnvironmentVariable("EARPC_MOCK_WITHOUT_CASE") == "1" => BuildNothingFrame(0x4007, [0x02, 0x02, 85, 0x03, 90], opId),
                     0xC007 => BuildNothingFrame(0x4007, [0x03, 0x02, 85, 0x03, 90, 0x04, 75], opId), // Battery L:85 R:90 C:75
                     0xC042 => BuildNothingFrame(0x4042, Encoding.ASCII.GetBytes(_firmwareVersion), opId),
                     0xC01E => BuildNothingFrame(0x401E, [0x01, 0x01, 0x00], opId), // ANC On High

@@ -190,8 +190,11 @@ quit
 echo "window was at ${expected}, saved as $(jq -c .MainWindowBounds "${SETTINGS}")"
 jq -e '.MainWindowBounds.Width >= 940 and .MainWindowBounds.Width <= 1020' "${SETTINGS}" >/dev/null || fail "size was not saved"
 
+# This time the earbuds are out of the case.
+export EARPC_MOCK_WITHOUT_CASE=1
 start
 expect "restarts and connects again" .state.isConnected true
+expect "last level of the case is remembered" .state.battery.lastCaseLevel 75
 expect_geometry "window returns after a restart" "$X" "$Y" "$WIDTH" "$HEIGHT"
 quit
 
@@ -203,6 +206,10 @@ geometry
 [[ "$X" -ge 0 && "$X" -lt 900 ]] || fail "window is off screen at $X"
 sleep 4
 shot light
+xdotool key ctrl+alt+f
+sleep 2
+shot panel-case
+xdotool key ctrl+alt+f
 quit
 
 if grep -iE 'critical|warning|exception' "${WORK}/app.log"; then fail "the app reported problems"; fi

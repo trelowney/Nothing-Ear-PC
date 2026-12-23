@@ -10,6 +10,7 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ### Added
 - The tray panel has a volume slider and a mute button. They change the system volume of the headphones only, even when another sound output is the default. The slider is hidden while the headphones are not a sound output of the computer. On Linux it needs `pactl`.
+- The app remembers the battery of the case and shows how long ago it was reported, for example "80% · 2 h ago". Earbuds report the case only while at least one of them is inside it.
 
 ---
 

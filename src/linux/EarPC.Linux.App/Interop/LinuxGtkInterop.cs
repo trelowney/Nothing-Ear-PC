@@ -567,6 +567,9 @@ internal static class LinuxGtkInterop
     public static extern void gtk_toggle_button_set_active(IntPtr toggleButton, [MarshalAs(UnmanagedType.I1)] bool isActive);
 
     [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void gtk_widget_set_opacity(IntPtr widget, double opacity);
+
+    [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr gtk_scale_new_with_range(int orientation, double min, double max, double step);
 
     [DllImport(GtkLib, CallingConvention = CallingConvention.Cdecl)]

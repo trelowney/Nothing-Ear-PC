@@ -72,12 +72,17 @@ public partial class TrayFlyoutWindow : Window
             }
         };
 
-        _volumeTimer.Tick += (_, _) => VolumeRefreshRequested?.Invoke();
+        _volumeTimer.Tick += (_, _) =>
+        {
+            VolumeRefreshRequested?.Invoke();
+            CaseBatTitle.Text = CaseBatteryMemory.Title(_state.Battery, DateTimeOffset.UtcNow);
+        };
         IsVisibleChanged += (_, _) =>
         {
             _volumeTimer.IsEnabled = IsVisible;
             if (IsVisible)
             {
+                CaseBatTitle.Text = CaseBatteryMemory.Title(_state.Battery, DateTimeOffset.UtcNow);
                 VolumeRefreshRequested?.Invoke();
             }
         };
@@ -360,8 +365,11 @@ public partial class TrayFlyoutWindow : Window
                 LeftBatBar.Value = s.Battery.Left ?? 0;
                 RightBatText.Text = s.Battery.Right.HasValue ? $"{s.Battery.Right}%" : "—";
                 RightBatBar.Value = s.Battery.Right ?? 0;
-                CaseBatText.Text = s.Battery.CaseLevel.HasValue ? $"{s.Battery.CaseLevel}%" : "—";
-                CaseBatBar.Value = s.Battery.CaseLevel ?? 0;
+                int? caseLevel = s.Battery.CaseLevel ?? s.Battery.LastCaseLevel;
+                CaseBatText.Text = caseLevel.HasValue ? $"{caseLevel}%" : "—";
+                CaseBatBar.Value = caseLevel ?? 0;
+                CaseBatText.Opacity = CaseBatBar.Opacity = s.Battery.LastCaseLevel.HasValue ? 0.5 : 1;
+                CaseBatTitle.Text = CaseBatteryMemory.Title(s.Battery, DateTimeOffset.UtcNow);
             }
 
             // Noise Control

@@ -312,6 +312,18 @@
             return b;
         }));
     }
+    // The same as CaseBatteryMemory.Age.
+    function age(seen) {
+        const minutes = Math.max(0, Math.floor((Date.now() - seen) / 60000));
+        return minutes < 1 ? t("just now") : minutes < 60 ? t("{0} min ago", minutes) : minutes < 1440 ? t("{0} h ago", Math.floor(minutes / 60))
+            : minutes < 2880 ? t("1 day ago") : t("{0} days ago", Math.floor(minutes / 1440));
+    }
+    let caseSeen = null;
+    const showCaseAge = () => {
+        const title = document.querySelector("#pnBat .last .hint");
+        if (title && caseSeen) title.textContent = `${t("Case")} · ${age(caseSeen)}`;
+    };
+    setInterval(showCaseAge, 5000);
     function loadPanel(s) {
         $("pnEdition").textContent = `trelowney edition · v${s.version}`;
         const st = s.state, on = st.isConnected;
@@ -319,16 +331,18 @@
         $("pnOff").hidden = on;
         $("pnOn").hidden = !on;
         if (!on) return;
-        const b = st.battery, cells = b.isStereo ? [["Battery", b.stereo]] : [["Left", b.left], ["Case", b.caseLevel], ["Right", b.right]];
+        const b = st.battery, cells = b.isStereo ? [["Battery", b.stereo]] : [["Left", b.left], ["Case", b.caseLevel ?? b.lastCaseLevel], ["Right", b.right]];
         $("pnBat").replaceChildren(...cells.filter(([n, v]) => n !== "Case" || v != null).map(([n, v]) => {
             const c = document.createElement("div");
-            c.className = "bat";
+            c.className = n === "Case" && b.caseLevel == null ? "bat last" : "bat";
             c.innerHTML = '<span class="hint"></span><b></b><i></i>';
             c.children[0].textContent = t(n);
             c.children[1].textContent = v == null ? "--%" : `${v}%`;
             c.children[2].style.setProperty("--p", `${v || 0}%`);
             return c;
         }));
+        caseSeen = b.lastCaseSeen;
+        showCaseAge();
         const a = st.anc, mode = (m) => ({ action: "setAncMode", mode: m }), str = (x) => ({ action: "setAncStrength", strength: x });
         $("pnAncCard").hidden = !a.supported;
         segments($("pnAnc"), [["On", a.mode === "on", mode("on")], ...(a.hasTransparency ? [["Transparency", a.mode === "transparency", mode("transparency")]] : []), ["Off", a.mode === "off", mode("off")]]);

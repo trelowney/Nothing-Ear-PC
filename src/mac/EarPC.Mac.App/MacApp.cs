@@ -25,6 +25,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
     private SerialBridgeHost _bridge = null!;
     private RememberedConnectionMonitor? _monitor;
     private VolumeService _volume = null!;
+    private CaseBatteryMemory _caseBattery = null!;
 
     private nint _application, _window, _webView, _header, _leftBar, _rightBar, _statusItem, _popover, _panelWebView, _statusMenu;
     private nint _versionButton, _homeButton, _themeButton, _contextLabel, _batteryLabel;
@@ -46,6 +47,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
             SaveSettings, (source, text) => _log.Record("SYS", source, text));
         _automation.WorkingConnectionLost += () => _monitor?.RetryAtOnce();
         _companionPage = new CompanionPage(environment, _settings, _log, _automation, _version, this);
+        _caseBattery = new CaseBatteryMemory(_settings, SaveSettings);
         _volume = new VolumeService(new MacVolumeControl(), () => _activeAddress ?? _settings.LastDeviceAddress,
             state => MainThread.Post(() =>
             {
@@ -707,6 +709,8 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
 
     private void SetState(FlyoutState state)
     {
+        state = _caseBattery.Update(state, _activeAddress ?? _settings.LastDeviceAddress, DateTimeOffset.UtcNow);
+        Evaluate(_webView, CaseBatteryMemory.PageScript(state));
         _automation.UpdateState(state);
         if (_panelWebView != 0)
         {

@@ -46,6 +46,7 @@ internal sealed class LinuxTrayFlyoutWindow
     private IntPtr _caseBox;
     private IntPtr _caseBar;
     private IntPtr _casePctLabel;
+    private IntPtr _caseTitle;
     private IntPtr _rightBar;
     private IntPtr _rightPctLabel;
 
@@ -135,6 +136,7 @@ internal sealed class LinuxTrayFlyoutWindow
         PositionNearCursorOrWorkArea();
         _isVisible = true;
         VolumeRefreshRequested?.Invoke();
+        RefreshCaseAge();
         LinuxGtkInterop.gtk_window_present(_window);
         LinuxGtkInterop.gtk_widget_show(_window);
     }
@@ -155,6 +157,15 @@ internal sealed class LinuxTrayFlyoutWindow
         if (volume is null || Environment.TickCount64 - _volumeTouchedAt >= VolumeQuietMs)
         {
             ShowVolume(volume);
+        }
+    }
+
+    /// <summary>The time since the last report of the case grows while the panel is open.</summary>
+    public void RefreshCaseAge()
+    {
+        if (_window != IntPtr.Zero)
+        {
+            LinuxGtkInterop.gtk_label_set_text(_caseTitle, CaseBatteryMemory.Title(_state.Battery, DateTimeOffset.UtcNow));
         }
     }
 
@@ -365,14 +376,14 @@ internal sealed class LinuxTrayFlyoutWindow
         var card = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 10);
         AddCssClass(card, "ear-flyout-card");
 
-        (_leftPctLabel, _leftBar, _) = CreateBatteryColumn(card, T("Left"));
-        (_casePctLabel, _caseBar, _caseBox) = CreateBatteryColumn(card, T("Case"));
-        (_rightPctLabel, _rightBar, _) = CreateBatteryColumn(card, T("Right"));
+        (_leftPctLabel, _leftBar, _, _) = CreateBatteryColumn(card, T("Left"));
+        (_casePctLabel, _caseBar, _caseBox, _caseTitle) = CreateBatteryColumn(card, T("Case"));
+        (_rightPctLabel, _rightBar, _, _) = CreateBatteryColumn(card, T("Right"));
 
         LinuxGtkInterop.gtk_box_pack_start(parent, card, false, false, 0);
     }
 
-    private static (IntPtr PctLabel, IntPtr Bar, IntPtr Box) CreateBatteryColumn(IntPtr parent, string title)
+    private static (IntPtr PctLabel, IntPtr Bar, IntPtr Box, IntPtr Title) CreateBatteryColumn(IntPtr parent, string title)
     {
         var col = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationVertical, 3);
         var hdr = LinuxGtkInterop.gtk_label_new(title);
@@ -386,7 +397,7 @@ internal sealed class LinuxTrayFlyoutWindow
         LinuxGtkInterop.gtk_box_pack_start(col, pct, false, false, 0);
         LinuxGtkInterop.gtk_box_pack_start(col, bar, false, false, 0);
         LinuxGtkInterop.gtk_box_pack_start(parent, col, true, true, 0);
-        return (pct, bar, col);
+        return (pct, bar, col, hdr);
     }
 
     private void BuildVolumeCard(IntPtr parent)
@@ -605,9 +616,13 @@ internal sealed class LinuxTrayFlyoutWindow
 
         UpdateBatteryCol(_leftPctLabel, _leftBar, leftPct);
         UpdateBatteryCol(_rightPctLabel, _rightBar, rightPct);
-        if (state.Battery.CaseLevel.HasValue)
+        if ((state.Battery.CaseLevel ?? state.Battery.LastCaseLevel) is { } caseLevel)
         {
-            UpdateBatteryCol(_casePctLabel, _caseBar, state.Battery.CaseLevel);
+            UpdateBatteryCol(_casePctLabel, _caseBar, caseLevel);
+            double opacity = state.Battery.LastCaseLevel.HasValue ? 0.5 : 1;
+            LinuxGtkInterop.gtk_widget_set_opacity(_casePctLabel, opacity);
+            LinuxGtkInterop.gtk_widget_set_opacity(_caseBar, opacity);
+            RefreshCaseAge();
             LinuxGtkInterop.gtk_widget_show(_caseBox);
         }
         else

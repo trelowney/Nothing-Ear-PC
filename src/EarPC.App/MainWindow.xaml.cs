@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly HeadphoneAutomation _automation;
     private System.Windows.Threading.DispatcherTimer? _profileTimer;
     private A2dpStatus? _audioStatus;
+    private CaseBatteryMemory? _caseBattery;
     private bool _exitRestoreDone;
     private bool _updateOffered;
     private WindowPlacementService? _placement;
@@ -532,6 +533,9 @@ public partial class MainWindow : Window
                         FlyoutState? parsed = JsonSerializer.Deserialize<FlyoutState>(stateEl.GetRawText());
                         if (parsed is not null)
                         {
+                            _caseBattery ??= new CaseBatteryMemory(_settings, () => AppSettingsStore.Save(_environment, _settings));
+                            parsed = _caseBattery.Update(parsed, Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress, DateTimeOffset.UtcNow);
+                            _ = WebView.CoreWebView2.ExecuteScriptAsync(CaseBatteryMemory.PageScript(parsed));
                             _latestFlyoutState = parsed;
                             _automation.UpdateState(parsed);
                             _flyoutWindow?.UpdateState(parsed);

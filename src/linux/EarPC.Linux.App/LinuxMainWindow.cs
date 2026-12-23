@@ -53,6 +53,7 @@ internal sealed partial class LinuxMainWindow
     private StatusNotifierItemTrayService? _trayService;
     private LinuxTrayFlyoutWindow? _flyoutWindow;
     private VolumeService? _volume;
+    private CaseBatteryMemory? _caseBattery;
     private FlyoutState _latestFlyoutState = FlyoutState.Disconnected;
     private string? _activeBluetoothAddress;
     private string? _pendingConnectionError;
@@ -941,6 +942,9 @@ internal sealed partial class LinuxMainWindow
                         var parsed = JsonSerializer.Deserialize<FlyoutState>(stateEl.GetRawText());
                         if (parsed is not null)
                         {
+                            _caseBattery ??= new CaseBatteryMemory(_settings, SaveSettings);
+                            parsed = _caseBattery.Update(parsed, Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress, DateTimeOffset.UtcNow);
+                            EvaluateJavaScript(CaseBatteryMemory.PageScript(parsed));
                             _latestFlyoutState = parsed;
                             _automation?.UpdateState(parsed);
                             _flyoutWindow?.UpdateState(parsed);

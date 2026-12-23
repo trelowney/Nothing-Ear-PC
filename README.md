@@ -29,6 +29,7 @@ The additions work in the Windows, Linux and macOS apps unless a point says othe
 - **Custom keyboard shortcuts.** Choose your own key combinations in the Profiles window.
 - **Personal sound profile guard.** Turns the personal sound profile back on when it switches off by itself. Turning it off in this app is respected. Turning it off from your phone is not recognized, so the guard turns it on again. During LDAC it tries only once and stays silent, because the headphones may refuse the profile then. You can disable the guard in Settings.
 - **Headphone volume in the tray panel.** A slider and a mute button for the system volume of the headphones. Other sound outputs stay as they are.
+- **Last known case battery.** Earbuds report the case only while at least one of them is inside it. At other times, the app shows the last level and how long ago it was reported.
 - **Live codec readout.** Shows the codec, bitrate, sampling rate and bit depth on Windows when the separate, paid [Alternative A2DP Driver](https://www.bluetoothgoodies.com/a2dp/) is installed. This app does not include the driver and does not add LDAC support by itself.
 - **Czech interface.** English is the default on every system. Choose Čeština in **Settings → Language** and restart the app.
 - **Updates.** Windows updates itself after asking. Linux and macOS announce a new version. See [Updates](#updates).

@@ -22,7 +22,10 @@ public sealed record FlyoutBatteryState(
     [property: JsonPropertyName("left")] int? Left,
     [property: JsonPropertyName("right")] int? Right,
     [property: JsonPropertyName("caseLevel")] int? CaseLevel,
-    [property: JsonPropertyName("stereo")] int? Stereo);
+    [property: JsonPropertyName("stereo")] int? Stereo,
+    // Filled in by CaseBatteryMemory while the earbuds do not report the case; the time is in Unix milliseconds.
+    [property: JsonPropertyName("lastCaseLevel")] int? LastCaseLevel = null,
+    [property: JsonPropertyName("lastCaseSeen")] long? LastCaseSeen = null);
 
 public sealed record FlyoutAncState(
     [property: JsonPropertyName("supported")] bool Supported,

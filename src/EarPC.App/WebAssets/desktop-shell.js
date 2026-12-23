@@ -74,6 +74,36 @@
         return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : null;
     }
 
+    const t = (text, value) => ((window.__earStrings || {})[text] || text).replace("{0}", value ?? "");
+    // The same as CaseBatteryMemory.Age.
+    function age(seen) {
+        const minutes = Math.max(0, Math.floor((Date.now() - seen) / 60000));
+        return minutes < 1 ? t("just now") : minutes < 60 ? t("{0} min ago", minutes) : minutes < 1440 ? t("{0} h ago", Math.floor(minutes / 60))
+            : minutes < 2880 ? t("1 day ago") : t("{0} days ago", Math.floor(minutes / 1440));
+    }
+
+    // The earbuds report the case only while one of them is inside it. Meanwhile its last known level stays on the page.
+    let lastCase = null;
+    let lastCaseText = "";
+    function readCasePercent() {
+        const text = readVisibleText("battery-c");
+        return text && text === lastCaseText ? null : parsePercent(text);
+    }
+    function showLastCase() {
+        const el = document.getElementById("battery-c");
+        if (!el || !lastCase) {
+            return;
+        }
+        const shown = (el.textContent || "").trim();
+        if (shown !== "DISCONNECTED" && shown !== t("DISCONNECTED") && shown !== lastCaseText) {
+            return;
+        }
+        lastCaseText = `${lastCase.level}% · ${age(lastCase.seen)}`;
+        if (shown !== lastCaseText) {
+            el.textContent = lastCaseText;
+        }
+    }
+
     function isButtonActiveWhite(btn) {
         if (!btn) {
             return false;
@@ -295,7 +325,7 @@
         const stereoVal = parsePercent(readVisibleText("battery-s"));
         const leftVal = parsePercent(readVisibleText("battery-l"));
         const rightVal = parsePercent(readVisibleText("battery-r"));
-        const caseVal = parsePercent(readVisibleText("battery-c"));
+        const caseVal = readCasePercent();
         const isStereo = stereoVal !== null && leftVal === null && rightVal === null;
 
         return {
@@ -347,6 +377,7 @@
     }
 
     function emitLiveStatus() {
+        showLastCase();
         const prodEl = document.getElementById("prod_name");
         const model = prodEl ? (prodEl.textContent || "").replace(/\s+/g, " ").trim() : "";
 
@@ -357,7 +388,7 @@
             const stereo = parsePercent(readVisibleText("battery-s"));
             const left = parsePercent(readVisibleText("battery-l"));
             const right = parsePercent(readVisibleText("battery-r"));
-            const caseBat = parsePercent(readVisibleText("battery-c"));
+            const caseBat = readCasePercent();
 
             const batteryParts = [];
             if (stereo !== null) {
@@ -1147,6 +1178,10 @@
             return collectFlyoutState();
         },
         executeFlyoutCommand,
+        setLastCase(level, seen) {
+            lastCase = level == null || seen == null ? null : { level, seen };
+            showLastCase();
+        },
         applyTheme
     };
 
@@ -1221,6 +1256,11 @@
     }
 
     function attachDeviceObservers() {
+        // The page starts with an example level, which must not be taken for a report.
+        const caseText = document.getElementById("battery-c");
+        if (caseText) {
+            caseText.textContent = "DISCONNECTED";
+        }
         installGlobalErrorDiagnostics();
         if (window.__earInitialTheme) {
             applyTheme(window.__earInitialTheme);

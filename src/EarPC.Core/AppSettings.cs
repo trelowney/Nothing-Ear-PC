@@ -10,6 +10,8 @@ public sealed class RememberedBluetoothDevice
     public string ModelBase { get; set; } = "";
     public string ModelJson { get; set; } = "";
     public DateTime LastConnectedUtc { get; set; }
+    public int? CaseLevel { get; set; }
+    public DateTime? CaseSeenUtc { get; set; }
 }
 
 public sealed class AppSettings

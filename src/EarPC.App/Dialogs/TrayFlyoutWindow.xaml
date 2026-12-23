@@ -294,7 +294,7 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" HorizontalAlignment="Center">
-                                <TextBlock Text="Case" FontSize="11" Foreground="{DynamicResource FlyoutTextMutedBrush}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="CaseBatTitle" Text="Case" FontSize="11" Foreground="{DynamicResource FlyoutTextMutedBrush}" HorizontalAlignment="Center" />
                                 <TextBlock x:Name="CaseBatText" Text="—" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource FlyoutTextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,2,0,5" />
                                 <ProgressBar x:Name="CaseBatBar" Style="{StaticResource FlyoutBatteryBarStyle}" Width="50" />
                             </StackPanel>

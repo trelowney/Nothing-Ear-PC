@@ -38,6 +38,7 @@ internal sealed partial class LinuxMainWindow : ICompanionHost
         if (_flyoutWindow is { IsVisible: true })
         {
             _volume?.Refresh();
+            _flyoutWindow.RefreshCaseAge();
         }
 
         if (_settings.CheckForUpdates && !_updateOffered && DateTime.UtcNow >= _nextUpdateCheckUtc)

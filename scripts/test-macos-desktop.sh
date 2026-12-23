@@ -105,13 +105,20 @@ echo "ok: window position and size are saved"
 
 # A window left on a monitor that is gone must come back to a visible place.
 jq '.MainWindowBounds.Left = 5000 | .Theme = "light"' "${SETTINGS}" > "${SETTINGS}.new" && mv "${SETTINGS}.new" "${SETTINGS}"
+# This time the earbuds are out of the case.
+export EARPC_MOCK_WITHOUT_CASE=1
 start
 expect "restarts and connects again" .state.isConnected true
+expect "last level of the case is remembered" .state.battery.lastCaseLevel 75
 LEFT="$(geometry | cut -d, -f1)"
 [[ "${LEFT}" -ge 0 && "${LEFT}" -lt 1000 ]] || fail "window is off screen at ${LEFT}"
 echo "ok: window returns from a missing monitor"
 sleep 2
 shot light
+"${APP}" --flyout >/dev/null
+sleep 3
+shot panel-case
+"${APP}" --flyout >/dev/null
 
 # Closing keeps the app in the menu bar, still connected; opening it again shows the window.
 events "tell (first process whose unix id is ${APP_PID}) to click button 1 of window \"Nothing Ear (PC)\""
