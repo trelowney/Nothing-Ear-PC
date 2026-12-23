@@ -1904,6 +1904,18 @@ internal sealed partial class LinuxMainWindow
             .ear-primary-btn {
               font-weight: 700;
             }
+            window.ear-picker-window.ear-dark button.ear-primary-btn,
+            window.ear-picker-window.ear-dark button.ear-seg-active {
+              background-color: #F4F4F5;
+              background-image: none;
+              border-color: #FFFFFF;
+            }
+            window.ear-picker-window.ear-light button.ear-primary-btn,
+            window.ear-picker-window.ear-light button.ear-seg-active {
+              background-color: #18181B;
+              background-image: none;
+              border-color: #18181B;
+            }
             .ear-console-scroll {
               border-radius: 10px;
               border: 1px solid #262630;

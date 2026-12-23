@@ -14,6 +14,9 @@ internal sealed class LinuxWindowPlacement
     private readonly bool _canMove;
     private readonly LinuxGtkInterop.DeleteEventCallback _configure;
     private bool _ready;
+    private WindowBounds? _requested;
+    private long _settledAt;
+    private int _offsetX, _offsetY;
 
     public WindowBounds? Current { get; private set; }
 
@@ -31,6 +34,7 @@ internal sealed class LinuxWindowPlacement
             {
                 LinuxGtkInterop.gtk_window_set_position(window, 0);
                 LinuxGtkInterop.gtk_window_move(window, target.Left, target.Top);
+                _requested = target.Maximized ? null : target;
             }
             if (target.Maximized)
             {
@@ -47,7 +51,11 @@ internal sealed class LinuxWindowPlacement
     }
 
     /// <summary>Call once the window is on screen; earlier sizes are only GTK setting it up.</summary>
-    public void Start() => _ready = true;
+    public void Start()
+    {
+        _ready = true;
+        _settledAt = Environment.TickCount64 + 1500;
+    }
 
     /// <summary>Call after showing a hidden window, which the window manager would otherwise place anew.</summary>
     public void Restore()
@@ -87,6 +95,14 @@ internal sealed class LinuxWindowPlacement
                 }) with { Maximized = true };
             return;
         }
+        if (_requested is { } wanted && Environment.TickCount64 < _settledAt &&
+            Math.Abs(x - wanted.Left) <= 48 && Math.Abs(y - wanted.Top) <= 48)
+        {
+            // Window managers may add their frame to the requested place. Without this, the window would creep with every start.
+            (_offsetX, _offsetY) = (x - wanted.Left, y - wanted.Top);
+        }
+        x -= _offsetX;
+        y -= _offsetY;
         Current = _canMove || Current is null
             ? new WindowBounds(x, y, width, height)
             : Current with { Width = width, Height = height, Maximized = false };

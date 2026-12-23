@@ -148,7 +148,9 @@ xdotool windowsize --sync "$(main_window)" 980 640
 xdotool windowmove --sync "$(main_window)" 260 170
 sleep 1
 geometry
+expected="${X},${Y} ${WIDTH}x${HEIGHT}"
 quit
+echo "window was at ${expected}, saved as $(jq -c .MainWindowBounds "${SETTINGS}")"
 jq -e '.MainWindowBounds.Width >= 940 and .MainWindowBounds.Width <= 1020' "${SETTINGS}" >/dev/null || fail "size was not saved"
 
 start
