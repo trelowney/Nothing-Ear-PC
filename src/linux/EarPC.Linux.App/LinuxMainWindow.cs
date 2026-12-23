@@ -1910,6 +1910,8 @@ internal sealed partial class LinuxMainWindow
               background-image: none;
               border-color: #FFFFFF;
             }
+            window.ear-picker-window.ear-dark button.ear-seg-active label { color: #09090B; }
+            window.ear-picker-window.ear-light button.ear-seg-active label { color: #FFFFFF; }
             window.ear-picker-window.ear-light button.ear-primary-btn,
             window.ear-picker-window.ear-light button.ear-seg-active {
               background-color: #18181B;
