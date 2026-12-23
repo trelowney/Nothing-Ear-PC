@@ -407,6 +407,8 @@ internal sealed class LinuxTrayFlyoutWindow
         var row = LinuxGtkInterop.gtk_box_new(LinuxGtkInterop.GtkOrientationHorizontal, 8);
         _volumeScale = LinuxGtkInterop.gtk_scale_new_with_range(LinuxGtkInterop.GtkOrientationHorizontal, 0, 100, 2);
         LinuxGtkInterop.gtk_scale_set_draw_value(_volumeScale, false);
+        // The mouse wheel moves by the second value, which is 20 % by default.
+        LinuxGtkInterop.gtk_range_set_increments(_volumeScale, 2, 2);
         LinuxGtkInterop.gtk_widget_set_tooltip_text(_volumeScale, T("Volume"));
         var changed = PinDelegate<LinuxGtkInterop.ButtonClickedCallback>((_, _) =>
         {

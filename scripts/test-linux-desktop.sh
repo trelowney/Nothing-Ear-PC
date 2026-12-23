@@ -152,7 +152,7 @@ for ((y = Y + 60; y < Y + HEIGHT - 40; y += 6)); do
   if [[ "$(sink volume)" != "40%" ]]; then ROW=$((y + 4)); break; fi
 done
 [[ ${ROW} -gt 0 ]] || fail "the wheel did not change the volume"
-echo "ok: the slider changes the volume of the headphones ($(sink volume))"
+expect_sink "the slider changes the volume of the headphones in small steps" volume 42%
 xdotool mousemove $((X + WIDTH - 50)) "${ROW}" click 1
 expect_sink "the button mutes the headphones" mute yes
 sleep 1
