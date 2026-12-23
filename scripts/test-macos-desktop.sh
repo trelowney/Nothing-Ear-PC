@@ -117,8 +117,14 @@ shot light
 events "tell (first process whose unix id is ${APP_PID}) to click button 1 of window \"Nothing Ear (PC)\""
 sleep 2
 expect "stays connected with the window closed" .state.isConnected true
-"${APP}" --run cycleAnc >/dev/null
+# Shows whether the app answers slowly, or the computer is slow at starting any program.
+TIMEFORMAT='answer with the window closed: %R s'
+time "${APP}" --run cycleAnc >/dev/null
 expect "works with the window closed" .state.anc.mode transparency
+TIMEFORMAT='second answer: %R s'
+time "${APP}" --status >/dev/null
+TIMEFORMAT='starting without asking the app: %R s'
+time "${APP}" --version >/dev/null
 "${APP}" --show >/dev/null
 sleep 1
 geometry >/dev/null

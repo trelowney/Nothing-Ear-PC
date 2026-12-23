@@ -303,7 +303,8 @@ public sealed class LinuxSingleInstanceManager : IDisposable
         try
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(2000);
+            // A busy computer may answer late. Giving up early would report a command as failed although it was carried out.
+            timeoutCts.CancelAfter(request.Command == IpcCommandProtocol.CmdActivate ? 2000 : 10000);
 
             using var client = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             await client.ConnectAsync(new UnixDomainSocketEndPoint(_socketPath), timeoutCts.Token).ConfigureAwait(false);
