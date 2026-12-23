@@ -1857,7 +1857,7 @@ internal sealed partial class LinuxMainWindow
               background-image: linear-gradient(to bottom, #FFFFFF, #ECEEF3);
               color: #111114;
               border: 1px solid #D8DAE4;
-              border-top-color: #FFFFFF;
+              border-top-color: #D8DAE4;
             }
             .ear-light button.ear-header-btn label {
               color: #111114;
@@ -2024,7 +2024,7 @@ internal sealed partial class LinuxMainWindow
               background-image: linear-gradient(to bottom, #FFFFFF, #F2F3F7);
               color: #111114;
               border: 1px solid #D5D7E2;
-              border-top-color: #FFFFFF;
+              border-top-color: #D8DAE4;
             }
             .ear-flyout-card {
               padding: 12px;
@@ -2040,7 +2040,7 @@ internal sealed partial class LinuxMainWindow
               background-color: #FFFFFF;
               background-image: linear-gradient(to bottom, #FFFFFF, #F6F7FB);
               border: 1px solid #E1E3EC;
-              border-top-color: #FFFFFF;
+              border-top-color: #D8DAE4;
             }
             .ear-flyout-title {
               font-size: 13px;
