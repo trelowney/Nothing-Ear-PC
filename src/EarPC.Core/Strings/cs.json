@@ -317,5 +317,13 @@
   "Pair your Nothing or CMF audio device in Mac Bluetooth Settings.": "Spárujte sluchátka v nastavení Bluetooth na Macu.",
   "Open Mac Bluetooth Settings": "Otevřít nastavení Bluetooth",
   "Keep earbuds out of the case and connected via Linux Bluetooth Settings before connecting.": "Vyndejte sluchátka z pouzdra a připojte je v nastavení Bluetooth.",
-  "No paired Nothing or CMF audio devices exposing RFCOMM services were found.\nPair your earbuds in Bluetooth Settings, take them out of the case, and click Refresh.": "Nenalezena žádná spárovaná sluchátka Nothing nebo CMF.\nSpárujte je v nastavení Bluetooth, vyndejte je z pouzdra a klikněte na Obnovit."
+  "No paired Nothing or CMF audio devices exposing RFCOMM services were found.\nPair your earbuds in Bluetooth Settings, take them out of the case, and click Refresh.": "Nenalezena žádná spárovaná sluchátka Nothing nebo CMF.\nSpárujte je v nastavení Bluetooth, vyndejte je z pouzdra a klikněte na Obnovit.",
+  "Edit": "Úpravy",
+  "View": "Zobrazení",
+  "Window": "Okno",
+  "Undo": "Zpět",
+  "Cut": "Vyjmout",
+  "Paste": "Vložit",
+  "Select All": "Vybrat vše",
+  "No": "Ne"
 }

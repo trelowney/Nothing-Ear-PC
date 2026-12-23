@@ -1,0 +1,112 @@
+name: macOS Build, Verification & Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EAR_WEB_COMMIT: 108c85457722f10475873f84425964cc0414bd1f
+  # Names the first branch of new repositories, which Git otherwise warns about.
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Fetch pinned upstream ear-web assets
+        run: |
+          mkdir -p ear-web
+          git init ear-web >/dev/null
+          git -C ear-web remote add origin https://github.com/radiance-project/ear-web.git
+          git -C ear-web fetch --depth 1 origin "${EAR_WEB_COMMIT}"
+          git -C ear-web checkout FETCH_HEAD
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Verify tag matches Directory.Build.props version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          PROP_VER="$(sed -n 's:.*<AppVersion>\(.*\)</AppVersion>.*:\1:p' Directory.Build.props | head -n 1)"
+          test "${GITHUB_REF_NAME#v}" = "${PROP_VER}"
+
+      - name: Build the app and its packages
+        run: bash scripts/build-macos-release.sh osx-${{ matrix.arch }}
+
+      - name: Check the Bluetooth interface and a simulated channel
+        run: dist/macos/staging-${{ matrix.arch }}/NothingEarPC.app/Contents/MacOS/NothingEarPC --self-test
+
+      - name: Smoke test
+        run: dist/macos/staging-${{ matrix.arch }}/NothingEarPC.app/Contents/MacOS/NothingEarPC --smoke-test
+
+      - name: Drive the app on the desktop
+        run: bash scripts/test-macos-desktop.sh dist/macos/staging-${{ matrix.arch }}/NothingEarPC.app screenshots
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-screenshots-${{ matrix.arch }}
+          path: screenshots/
+          retention-days: 14
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: nothing-ear-pc-macos-${{ matrix.arch }}
+          path: |
+            dist/macos/*.dmg
+            dist/macos/*.zip
+
+  publish-release:
+    concurrency: release-draft-${{ github.ref_name }}
+    needs: build-and-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Stage the packages in the release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for arch in arm64 x64; do
+            gh run download "$GITHUB_RUN_ID" --name "nothing-ear-pc-macos-${arch}" --dir dist
+          done
+          cd dist
+          test "$(ls | wc -l)" -eq 4
+          sha256sum ./* | sed 's: \./: :' > ../SHA256SUMS-macos.txt
+          mv ../SHA256SUMS-macos.txt .
+          sha256sum -c SHA256SUMS-macos.txt
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --draft --title "Nothing Ear (PC) $tag" --generate-notes
+          fi
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" ./* --clobber

@@ -143,12 +143,12 @@ shot settings
 xdotool key Escape
 sleep 1
 
-xdotool windowsize --sync "$(main_window)" 900 640
+xdotool windowsize --sync "$(main_window)" 980 640
 xdotool windowmove --sync "$(main_window)" 260 170
 sleep 1
 geometry
 quit
-jq -e '.MainWindowBounds.Width >= 860 and .MainWindowBounds.Width <= 940' "${SETTINGS}" >/dev/null || fail "size was not saved"
+jq -e '.MainWindowBounds.Width >= 940 and .MainWindowBounds.Width <= 1020' "${SETTINGS}" >/dev/null || fail "size was not saved"
 
 start
 expect "restarts and connects again" .state.isConnected true

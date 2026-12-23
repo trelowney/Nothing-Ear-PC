@@ -51,9 +51,11 @@ public sealed class LinuxVirtualAssetRouter
 
     private readonly Assembly _resourceAssembly;
     private readonly FrozenDictionary<string, string> _resourceMap;
+    private readonly string _platform;
 
-    public LinuxVirtualAssetRouter(Assembly? resourceAssembly = null)
+    public LinuxVirtualAssetRouter(Assembly? resourceAssembly = null, string platform = "Linux")
     {
+        _platform = platform;
         _resourceAssembly = resourceAssembly ?? typeof(LinuxVirtualAssetRouter).Assembly;
         _resourceMap = _resourceAssembly
             .GetManifestResourceNames()
@@ -126,7 +128,7 @@ public sealed class LinuxVirtualAssetRouter
         {
             if (TryReadResource(DesktopPrefix + "index.html", out var indexBytes))
             {
-                var injectedIndex = InjectLinuxShimIntoHtml(Encoding.UTF8.GetString(indexBytes));
+                var injectedIndex = InjectLinuxShimIntoHtml(Encoding.UTF8.GetString(indexBytes), _platform);
                 response = new VirtualAssetResponse(
                     Encoding.UTF8.GetBytes(injectedIndex),
                     "text/html; charset=utf-8",
@@ -238,9 +240,9 @@ public sealed class LinuxVirtualAssetRouter
         return true;
     }
 
-    internal static string InjectLinuxShimIntoHtml(string html)
+    internal static string InjectLinuxShimIntoHtml(string html, string platform = "Linux")
     {
-        html = LocalizeLinuxIndexHtml(html);
+        html = LocalizeLinuxIndexHtml(html, platform);
 
         const string injection =
             "<link rel=\"stylesheet\" href=\"/linux-theme.css\" />\n" +
@@ -261,34 +263,35 @@ public sealed class LinuxVirtualAssetRouter
         return html.Insert(headCloseIndex, $"  {injection}\n");
     }
 
-    internal static string LocalizeLinuxIndexHtml(string html)
+    internal static string LocalizeLinuxIndexHtml(string html, string platform = "Linux")
     {
         if (string.IsNullOrEmpty(html))
         {
             return html;
         }
 
-        // Replace Windows-specific copy cleanly in the Linux build without modifying shared Windows WebAssets.
+        // Replace Windows-specific copy without modifying shared Windows WebAssets.
+        var bluetoothStack = platform == "Linux" ? " (BlueZ)" : "";
         html = html
             .Replace(
                 "Native Windows control companion for Nothing &amp; CMF audio devices.",
-                "Native Linux control companion for Nothing &amp; CMF audio devices.",
+                $"Native {platform} control companion for Nothing &amp; CMF audio devices.",
                 StringComparison.Ordinal)
             .Replace(
                 "Native Windows control companion for Nothing & CMF audio devices.",
-                "Native Linux control companion for Nothing & CMF audio devices.",
+                $"Native {platform} control companion for Nothing & CMF audio devices.",
                 StringComparison.Ordinal)
             .Replace(
                 "Open Windows Bluetooth Settings",
-                "Open Linux Bluetooth Settings",
+                $"Open {platform} Bluetooth Settings",
                 StringComparison.Ordinal)
             .Replace(
                 "Pair your Nothing or CMF audio device in Windows Bluetooth Settings.",
-                "Pair your Nothing or CMF audio device in Linux Bluetooth Settings (BlueZ).",
+                $"Pair your Nothing or CMF audio device in {platform} Bluetooth Settings{bluetoothStack}.",
                 StringComparison.Ordinal)
             .Replace(
                 "Ensure they are connected in Windows Bluetooth Settings",
-                "Ensure they are connected in Linux Bluetooth Settings (BlueZ)",
+                $"Ensure they are connected in {platform} Bluetooth Settings{bluetoothStack}",
                 StringComparison.Ordinal)
             .Replace(
                 "loading=\"lazy\" />",
@@ -298,9 +301,9 @@ public sealed class LinuxVirtualAssetRouter
         if (!html.Contains("linux-edition-pill", StringComparison.Ordinal))
         {
             const string titleMarker = "<div class=\"brand-title\">ear (pc)</div>";
-            const string pillMarkup =
+            var pillMarkup =
                 "<div class=\"brand-title\">ear (pc)</div>\n" +
-                "                    <div class=\"linux-edition-pill\"><span class=\"linux-edition-dot\"></span>LINUX · BLUEZ</div>";
+                $"                    <div class=\"linux-edition-pill\"><span class=\"linux-edition-dot\"></span>{(platform == "Linux" ? "LINUX · BLUEZ" : "MACOS")}</div>";
             html = html.Replace(titleMarker, pillMarkup, StringComparison.Ordinal);
         }
 

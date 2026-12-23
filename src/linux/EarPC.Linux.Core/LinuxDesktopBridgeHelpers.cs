@@ -72,7 +72,8 @@ public static class LinuxDesktopBridgeHelpers
         string initialTheme,
         IReadOnlyList<RememberedBluetoothDevice> rememberedDevices,
         string? serialPolyfillSource = null,
-        string? appVersion = null)
+        string? appVersion = null,
+        string platform = "linux")
     {
         var normalizedTheme = NormalizeTheme(initialTheme);
         var rememberedJson = SerializeRememberedDevices(rememberedDevices);
@@ -83,7 +84,7 @@ public static class LinuxDesktopBridgeHelpers
                      $"window.__earInitialTheme = {themeJson};\n" +
                      $"window.__earRememberedDevices = {rememberedJson};\n" +
                      $"window.__earAppVersion = {versionJson};\n" +
-                     $"window.__earPlatform = \"linux\";\n";
+                     $"window.__earPlatform = \"{platform}\";\n";
 
         if (!string.IsNullOrWhiteSpace(serialPolyfillSource))
         {

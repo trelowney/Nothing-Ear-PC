@@ -35,6 +35,7 @@ internal sealed partial class LinuxMainWindow
     private readonly bool _startInTray;
 
     private readonly LinuxSystemTheme _systemTheme = new();
+    private readonly System.Threading.Channels.Channel<string> _serialMessages = System.Threading.Channels.Channel.CreateUnbounded<string>();
     private AppSettings _settings = new();
     private HeadphoneAutomation? _automation;
     private CompanionPage? _companionPage;
@@ -63,7 +64,6 @@ internal sealed partial class LinuxMainWindow
     private IntPtr _headerIcon;
     private IntPtr _contextLabel;
     private IntPtr _batteryLabel;
-    private IntPtr _themeButton;
     private IntPtr _versionButton;
     private IntPtr _homeButton;
     private IntPtr _cssProvider;
@@ -212,6 +212,8 @@ internal sealed partial class LinuxMainWindow
             picker,
             new WebKitBridgeMessenger(this),
             _diagnostics);
+
+        _ = Task.Run(() => HandleSerialMessagesAsync(_serialBridge));
 
         _serialBridge.DeviceAuthorized += choice =>
         {
@@ -531,11 +533,6 @@ internal sealed partial class LinuxMainWindow
         LinuxGtkInterop.gtk_widget_set_valign(_headerIcon, LinuxGtkInterop.GtkAlignCenter);
         LinuxGtkInterop.gtk_box_pack_start(leftBox, _headerIcon, false, false, 2);
 
-        var titleLabel = LinuxGtkInterop.gtk_label_new("NOTHING EAR (PC)");
-        LinuxGtkInterop.gtk_widget_set_valign(titleLabel, LinuxGtkInterop.GtkAlignCenter);
-        AddCssClass(titleLabel, "ear-title");
-        LinuxGtkInterop.gtk_box_pack_start(leftBox, titleLabel, false, false, 0);
-
         var editionButton = AddHeaderButton(leftBox, "trelowney", T("Open the trelowney edition on GitHub"), () => OpenExternalUrl(UpdateChecker.RepositoryUrl));
         AddCssClass(editionButton, "ear-edition-btn");
 
@@ -577,13 +574,13 @@ internal sealed partial class LinuxMainWindow
             }
             LinuxGtkInterop.webkit_web_view_load_uri(_webView, StartUrl);
         });
-        AddHeaderButton(rightBox, T("Bluetooth"), T("Open Linux Bluetooth Settings"), OpenBluetoothSettings);
-        AddHeaderButton(rightBox, T("Reload"), T("Reload UI"), () =>
+        // Bluetooth settings are on the start page and in the tray menu; a wider header would not let the window shrink.
+        AddHeaderButton(rightBox, "⟳", T("Reload UI"), () =>
         {
             LinuxGtkInterop.webkit_web_view_reload(_webView);
         });
 
-        _themeButton = AddHeaderButton(rightBox, T("Light"), T("Toggle Light / Dark theme"), () =>
+        AddHeaderButton(rightBox, "◐", T("Toggle Light / Dark theme"), () =>
         {
             var nextTheme = _settings.IsLightTheme ? "dark" : "light";
             ApplyTheme(nextTheme, persist: true, pushToWeb: true);
@@ -847,27 +844,37 @@ internal sealed partial class LinuxMainWindow
             return;
         }
 
-        _ = Task.Run(async () =>
+        // Commands for the headphones and state reports must keep the order the page sent them in.
+        if (LinuxDesktopBridgeHelpers.TryParseHostMessageType(rawJson, out var type, out var doc) &&
+            type!.StartsWith("serial:", StringComparison.Ordinal))
+        {
+            doc?.Dispose();
+            _serialMessages.Writer.TryWrite(rawJson);
+            return;
+        }
+        doc?.Dispose();
+        MarshalToGtk(() => DispatchHostWebMessage(rawJson));
+    }
+
+    /// <summary>Starts serial messages one after another, off the GTK thread. Opening a port may take long, so it is not awaited.</summary>
+    private async Task HandleSerialMessagesAsync(SerialBridgeHost bridge)
+    {
+        await foreach (var rawJson in _serialMessages.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            _ = HandleAsync(rawJson);
+        }
+
+        async Task HandleAsync(string rawJson)
         {
             try
             {
-                var handled = _serialBridge is not null &&
-                              await _serialBridge.HandleWebMessageAsync(rawJson).ConfigureAwait(false);
-                if (handled)
-                {
-                    return;
-                }
-
-                MarshalToGtk(() => DispatchHostWebMessage(rawJson));
+                await bridge.HandleWebMessageAsync(rawJson).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                if (_debugMode)
-                {
-                    Console.Error.WriteLine($"[EarPC Linux] Web message error: {ex.Message}");
-                }
+                _diagnostics.Record("ERR", "serial", ex.Message);
             }
-        });
+        }
     }
 
     private void DispatchHostWebMessage(string rawJson)
@@ -1506,11 +1513,6 @@ internal sealed partial class LinuxMainWindow
                 LinuxGtkInterop.gtk_style_context_add_class(barContext, "ear-light");
             }
 
-            if (_themeButton != IntPtr.Zero)
-            {
-                LinuxGtkInterop.gtk_button_set_label(_themeButton, T(isDark ? "Light" : "Dark"));
-            }
-
             var windowIcon = isDark ? _darkWindowPixbuf : _lightWindowPixbuf;
             if (windowIcon != IntPtr.Zero)
             {
@@ -1823,9 +1825,9 @@ internal sealed partial class LinuxMainWindow
             .ear-header-btn {
               min-height: 0;
               min-width: 0;
-              padding: 4px 11px;
+              padding: 4px 9px;
               border-radius: 999px;
-              font-size: 11.5px;
+              font-size: 11px;
               font-weight: 600;
               box-shadow: none;
               text-shadow: none;

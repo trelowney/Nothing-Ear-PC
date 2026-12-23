@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="..\EarPC.Core\EarPC.Core.csproj" />
+  <Project Path="..\linux\EarPC.Linux.Core\EarPC.Linux.Core.csproj" />
+  <Project Path="EarPC.Mac.App\EarPC.Mac.App.csproj" />
+</Solution>
