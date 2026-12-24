@@ -1,6 +1,6 @@
 # Maintainer: MR-1124
 pkgname=nothing-ear-pc
-pkgver=2.2.0
+pkgver=2.3.0
 pkgrel=1
 _earweb_commit=108c85457722f10475873f84425964cc0414bd1f
 pkgdesc="Native desktop companion for Nothing and CMF audio devices"

@@ -237,7 +237,7 @@ public sealed class FlyoutTests
                     window.ApplyTheme(isLight: true, animate: true);
                     PumpDispatcher(400);
                     AssertLightBrushes(window);
-                    Assert.Contains("v2.2.0", window.FlyoutVersionText.Text, StringComparison.Ordinal);
+                    Assert.Contains("v2.3.0", window.FlyoutVersionText.Text, StringComparison.Ordinal);
                 }
                 finally
                 {

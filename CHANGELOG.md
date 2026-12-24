@@ -6,7 +6,7 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ---
 
-## [Unreleased]
+## [2.3.0] — 2026-12-24 (trelowney fork)
 
 ### Added
 - The tray panel has a volume slider and a mute button. They change the system volume of the headphones only, even when another sound output is the default. The slider is hidden while the headphones are not a sound output of the computer. On Linux it needs `pactl`.

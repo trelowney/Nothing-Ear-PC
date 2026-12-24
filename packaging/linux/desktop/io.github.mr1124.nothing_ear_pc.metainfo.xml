@@ -28,6 +28,11 @@
   <url type="homepage">https://github.com/trelowney/Nothing-Ear-PC</url>
   <url type="bugtracker">https://github.com/trelowney/Nothing-Ear-PC/issues</url>
   <releases>
+    <release version="2.3.0" date="2026-12-24">
+      <description>
+        <p>The tray panel has a headphone volume slider and shows the last known battery of the case with its age.</p>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-23">
       <description>
         <p>The trelowney edition brings program profiles, saved equalizer profiles, custom shortcuts, the Czech interface and window memory to Linux.</p>

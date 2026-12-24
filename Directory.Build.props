@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <AppVersion>2.2.0</AppVersion>
+    <AppVersion>2.3.0</AppVersion>
     <EarWebCommit>108c85457722f10475873f84425964cc0414bd1f</EarWebCommit>
     <Version>$(AppVersion)</Version>
     <Product>Nothing Ear (PC)</Product>
