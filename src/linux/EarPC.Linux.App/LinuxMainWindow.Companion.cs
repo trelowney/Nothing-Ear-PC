@@ -35,6 +35,10 @@ internal sealed partial class LinuxMainWindow : ICompanionHost
             : null;
         _ = _automation.FollowProgramsAsync(active, () => LinuxProgramMonitor.GetRunningPrograms(), ActiveWindowKnown);
         _ = _automation.WatchPersonalSoundAsync();
+        if (_shortDrop.HasExpired(DateTimeOffset.UtcNow))
+        {
+            ShowFlyoutState(FlyoutState.Disconnected);
+        }
         if (_flyoutWindow is { IsVisible: true })
         {
             _volume?.Refresh();

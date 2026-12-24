@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private A2dpStatus? _audioStatus;
     private WindowsCodecWatcher? _codecWatcher;
     private CaseBatteryMemory? _caseBattery;
+    private readonly ShortDropMemory _shortDrop = new();
     private bool _exitRestoreDone;
     private bool _updateOffered;
     private WindowPlacementService? _placement;
@@ -193,6 +194,10 @@ public partial class MainWindow : Window
                     await _automation.FollowProgramsAsync(isOwnWindow ? null : program, ProgramMonitor.GetRunningPrograms);
                     await _automation.WatchPersonalSoundAsync();
                     UpdateAudioStatus();
+                    if (_shortDrop.HasExpired(DateTimeOffset.UtcNow))
+                    {
+                        ShowFlyoutState(FlyoutState.Disconnected);
+                    }
                 };
                 _profileTimer.Start();
                 StartCodecWatcher();
@@ -541,9 +546,7 @@ public partial class MainWindow : Window
                             _caseBattery ??= new CaseBatteryMemory(_settings, () => AppSettingsStore.Save(_environment, _settings));
                             parsed = _caseBattery.Update(parsed, Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress, DateTimeOffset.UtcNow);
                             _ = WebView.CoreWebView2.ExecuteScriptAsync(CaseBatteryMemory.PageScript(parsed));
-                            _latestFlyoutState = parsed;
-                            _automation.UpdateState(parsed);
-                            _flyoutWindow?.UpdateState(parsed);
+                            ShowFlyoutState(parsed);
                             CheckLowBatteryAlerts(parsed);
                         }
                     }
@@ -713,6 +716,11 @@ public partial class MainWindow : Window
             currentSource.Contains("index.html", StringComparison.OrdinalIgnoreCase))
         {
             // Disconnect recovery back to index.html succeeded!
+            if (_latestFlyoutState is not { IsConnected: false, IsReconnecting: true, Battery: { Left: 85, Right: 90 } })
+            {
+                _smokeErrors.Add($"Battery lost after a short drop: {_latestFlyoutState}");
+                Console.Error.WriteLine(_smokeErrors[^1]);
+            }
             Environment.ExitCode = _smokeErrors.Count > 0 ? 1 : 0;
             ForceExit();
             return;
@@ -842,6 +850,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        // The gesture view hides the battery on the page, but the tray panel must keep it.
+        await WebView.CoreWebView2.ExecuteScriptAsync("transToLeftGest('l');");
+        await Task.Delay(1500);
+        if (_latestFlyoutState is not { IsConnected: true, Battery: { Left: 85, Right: 90 } })
+        {
+            _smokeErrors.Add($"Battery lost in the gesture view: {_latestFlyoutState.Battery}");
+            Console.Error.WriteLine(_smokeErrors[^1]);
+        }
+
         // Now test unexpected remote disconnect recovery -> must navigate back to index.html
         _mockBtDisconnectTested = true;
         _mockTransport?.SimulateRemoteDisconnect();
@@ -891,10 +908,15 @@ public partial class MainWindow : Window
             BatteryPill.Visibility = Visibility.Collapsed;
             BatteryText.Text = "";
             _trayIcon?.UpdateStatus(UiText.T("Disconnected"));
-            _latestFlyoutState = FlyoutState.Disconnected;
-            _automation.UpdateState(FlyoutState.Disconnected);
-            _flyoutWindow?.UpdateState(FlyoutState.Disconnected);
+            ShowFlyoutState(FlyoutState.Disconnected);
         }
+    }
+
+    private void ShowFlyoutState(FlyoutState state)
+    {
+        _latestFlyoutState = _shortDrop.Update(state, DateTimeOffset.UtcNow);
+        _automation.UpdateState(_latestFlyoutState);
+        _flyoutWindow?.UpdateState(_latestFlyoutState);
     }
 
     internal async Task<IpcResponse> HandleIpcRequestAsync(IpcRequest request)
@@ -1241,6 +1263,7 @@ public partial class MainWindow : Window
         {
             _suppressedAutoConnectAddresses[activeAddr] = 1;
         }
+        _shortDrop.Forget();
         WebView.CoreWebView2?.Navigate($"{BluetoothProtocolConstants.VirtualOrigin}/index.html");
     }
 

@@ -55,6 +55,7 @@ internal sealed partial class LinuxMainWindow
     private VolumeService? _volume;
     private CaseBatteryMemory? _caseBattery;
     private FlyoutState _latestFlyoutState = FlyoutState.Disconnected;
+    private readonly ShortDropMemory _shortDrop = new();
     private string? _activeBluetoothAddress;
     private string? _pendingConnectionError;
     private bool _isOnHomeHub = true;
@@ -581,6 +582,7 @@ internal sealed partial class LinuxMainWindow
             {
                 _connectionMonitor?.NotifyDeviceDisconnectedManually(activeAddr);
             }
+            _shortDrop.Forget();
             LinuxGtkInterop.webkit_web_view_load_uri(_webView, StartUrl);
         });
         // Bluetooth settings are on the start page and in the tray menu; a wider header would not let the window shrink.
@@ -945,9 +947,7 @@ internal sealed partial class LinuxMainWindow
                             _caseBattery ??= new CaseBatteryMemory(_settings, SaveSettings);
                             parsed = _caseBattery.Update(parsed, Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress, DateTimeOffset.UtcNow);
                             EvaluateJavaScript(CaseBatteryMemory.PageScript(parsed));
-                            _latestFlyoutState = parsed;
-                            _automation?.UpdateState(parsed);
-                            _flyoutWindow?.UpdateState(parsed);
+                            ShowFlyoutState(parsed);
                             CheckLowBatteryAlerts(parsed);
                         }
                     }
@@ -1174,6 +1174,13 @@ internal sealed partial class LinuxMainWindow
         _trayService?.UpdateStatus(traySummary);
     }
 
+    private void ShowFlyoutState(FlyoutState state)
+    {
+        _latestFlyoutState = _shortDrop.Update(state, DateTimeOffset.UtcNow);
+        _automation?.UpdateState(_latestFlyoutState);
+        _flyoutWindow?.UpdateState(_latestFlyoutState);
+    }
+
     private void HandleLoadChanged(IntPtr webView, int loadEvent, IntPtr userData)
     {
         if (loadEvent != LinuxGtkInterop.WebKitLoadFinished)
@@ -1186,10 +1193,8 @@ internal sealed partial class LinuxMainWindow
 
         if (_isOnHomeHub)
         {
-            _latestFlyoutState = FlyoutState.Disconnected;
-            _automation?.UpdateState(_latestFlyoutState);
+            ShowFlyoutState(FlyoutState.Disconnected);
             LinuxGtkInterop.gtk_label_set_text(_contextLabel, T("Connection Hub"));
-            _flyoutWindow?.UpdateState(_latestFlyoutState);
             _trayService?.UpdateStatus(T("Disconnected"));
             LinuxGtkInterop.gtk_widget_hide(_batteryLabel);
         }

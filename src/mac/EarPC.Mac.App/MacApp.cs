@@ -26,6 +26,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
     private RememberedConnectionMonitor? _monitor;
     private VolumeService _volume = null!;
     private CaseBatteryMemory _caseBattery = null!;
+    private readonly ShortDropMemory _shortDrop = new();
 
     private nint _application, _window, _webView, _header, _leftBar, _rightBar, _statusItem, _popover, _panelWebView, _statusMenu;
     private nint _versionButton, _homeButton, _themeButton, _contextLabel, _batteryLabel;
@@ -523,6 +524,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
     private void GoHome()
     {
         _monitor?.NotifyDeviceDisconnectedManually(_activeAddress);
+        _shortDrop.Forget();
         ObjC.Send(_webView, "loadRequest:", ObjC.Send(ObjC.Class("NSURLRequest"), "requestWithURL:", ObjC.Url($"{Origin}/index.html")));
     }
 
@@ -568,6 +570,10 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
         }
         _ = _automation.FollowProgramsAsync(MacDesktop.ActiveProgram(), MacDesktop.RunningPrograms);
         _ = _automation.WatchPersonalSoundAsync();
+        if (_shortDrop.HasExpired(DateTimeOffset.UtcNow))
+        {
+            SetState(FlyoutState.Disconnected);
+        }
         if (_popover != 0 && ObjC.Is(_popover, "isShown"))
         {
             _volume.Refresh();
@@ -711,6 +717,7 @@ internal sealed class MacApp(AppEnvironment environment, bool mock, bool startHi
     {
         state = _caseBattery.Update(state, _activeAddress ?? _settings.LastDeviceAddress, DateTimeOffset.UtcNow);
         Evaluate(_webView, CaseBatteryMemory.PageScript(state));
+        state = _shortDrop.Update(state, DateTimeOffset.UtcNow);
         _automation.UpdateState(state);
         if (_panelWebView != 0)
         {

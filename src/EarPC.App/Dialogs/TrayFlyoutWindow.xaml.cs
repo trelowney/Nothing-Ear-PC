@@ -94,14 +94,14 @@ public partial class TrayFlyoutWindow : Window
 
     private A2dpStatus? _audio;
 
-    private string HeaderStatus(bool connected) =>
-        !connected ? T("Disconnected") : _audio is null ? T("Connected") : _audio.Summary;
+    private string HeaderStatus(FlyoutState state) =>
+        state.IsReconnecting ? T("Reconnecting...") : !state.IsConnected ? T("Disconnected") : _audio is null ? T("Connected") : _audio.Summary;
 
     /// <summary>Shows the live codec and bitrate in place of "Connected" while audio is streaming.</summary>
     public void UpdateAudio(A2dpStatus? audio)
     {
         _audio = audio;
-        HeaderStatusText.Text = HeaderStatus(_state.IsConnected);
+        HeaderStatusText.Text = HeaderStatus(_state);
         HeaderStatusText.ToolTip = audio?.Details;
     }
 
@@ -337,11 +337,12 @@ public partial class TrayFlyoutWindow : Window
         try
         {
             HeaderDeviceName.Text = string.IsNullOrWhiteSpace(s.DeviceName) ? "Nothing Ear (PC)" : s.DeviceName;
-            HeaderStatusText.Text = HeaderStatus(s.IsConnected);
+            HeaderStatusText.Text = HeaderStatus(s);
             HeaderStatusText.Foreground = s.IsConnected ? _statusConnectedFg : _textMuted;
 
-            // Battery card
-            if (!s.IsConnected)
+            // Battery card; after a short drop it keeps the last known levels.
+            EarbudsBatteryGrid.Opacity = StereoBatteryPanel.Opacity = s.IsReconnecting ? 0.5 : 1;
+            if (!s.IsConnected && !s.IsReconnecting)
             {
                 DisconnectedBatteryPanel.Visibility = Visibility.Visible;
                 EarbudsBatteryGrid.Visibility = Visibility.Collapsed;

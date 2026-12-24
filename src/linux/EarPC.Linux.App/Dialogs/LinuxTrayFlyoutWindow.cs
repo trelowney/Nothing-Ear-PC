@@ -599,9 +599,11 @@ internal sealed class LinuxTrayFlyoutWindow
 
     private void ApplyState(FlyoutState state)
     {
+        ShowBattery(state.Battery, state.IsReconnecting);
         if (!state.IsConnected)
         {
-            LinuxGtkInterop.gtk_label_set_text(_statusSubtitle, T("Disconnected"));
+            LinuxGtkInterop.gtk_label_set_text(_statusSubtitle,
+                state.IsReconnecting ? $"{state.DeviceName} · {T("Reconnecting...")}" : T("Disconnected"));
             ShowMainPanel();
             return;
         }
@@ -613,22 +615,6 @@ internal sealed class LinuxTrayFlyoutWindow
         if (leftPct.HasValue) summaryParts.Add(state.Battery.IsStereo ? $"{leftPct}%" : $"{leftPct}% L");
         if (!state.Battery.IsStereo && rightPct.HasValue) summaryParts.Add($"{rightPct}% R");
         LinuxGtkInterop.gtk_label_set_text(_statusSubtitle, string.Join(" · ", summaryParts));
-
-        UpdateBatteryCol(_leftPctLabel, _leftBar, leftPct);
-        UpdateBatteryCol(_rightPctLabel, _rightBar, rightPct);
-        if ((state.Battery.CaseLevel ?? state.Battery.LastCaseLevel) is { } caseLevel)
-        {
-            UpdateBatteryCol(_casePctLabel, _caseBar, caseLevel);
-            double opacity = state.Battery.LastCaseLevel.HasValue ? 0.5 : 1;
-            LinuxGtkInterop.gtk_widget_set_opacity(_casePctLabel, opacity);
-            LinuxGtkInterop.gtk_widget_set_opacity(_caseBar, opacity);
-            RefreshCaseAge();
-            LinuxGtkInterop.gtk_widget_show(_caseBox);
-        }
-        else
-        {
-            LinuxGtkInterop.gtk_widget_hide(_caseBox);
-        }
 
         if (state.Anc.Supported)
         {
@@ -732,8 +718,27 @@ internal sealed class LinuxTrayFlyoutWindow
         }
     }
 
-    private static void UpdateBatteryCol(IntPtr pctLabel, IntPtr bar, int? pct)
+    /// <summary>Levels that are only the last known ones are dimmed.</summary>
+    private void ShowBattery(FlyoutBatteryState battery, bool reconnecting)
     {
+        UpdateBatteryCol(_leftPctLabel, _leftBar, battery.IsStereo ? battery.Stereo : battery.Left, reconnecting);
+        UpdateBatteryCol(_rightPctLabel, _rightBar, battery.IsStereo ? battery.Stereo : battery.Right, reconnecting);
+        if ((battery.CaseLevel ?? battery.LastCaseLevel) is { } caseLevel)
+        {
+            UpdateBatteryCol(_casePctLabel, _caseBar, caseLevel, reconnecting || battery.LastCaseLevel.HasValue);
+            RefreshCaseAge();
+            LinuxGtkInterop.gtk_widget_show(_caseBox);
+        }
+        else
+        {
+            LinuxGtkInterop.gtk_widget_hide(_caseBox);
+        }
+    }
+
+    private static void UpdateBatteryCol(IntPtr pctLabel, IntPtr bar, int? pct, bool dimmed)
+    {
+        LinuxGtkInterop.gtk_widget_set_opacity(pctLabel, dimmed ? 0.5 : 1);
+        LinuxGtkInterop.gtk_widget_set_opacity(bar, dimmed ? 0.5 : 1);
         if (pct is { } value)
         {
             var clamped = Math.Clamp(value, 0, 100);

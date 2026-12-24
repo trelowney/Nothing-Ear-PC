@@ -74,7 +74,9 @@ public sealed record FlyoutState(
     [property: JsonPropertyName("anc")] FlyoutAncState Anc,
     [property: JsonPropertyName("bass")] FlyoutBassState Bass,
     [property: JsonPropertyName("quickSettings")] FlyoutQuickSettingsState QuickSettings,
-    [property: JsonPropertyName("equalizer")] FlyoutEqualizerState Equalizer)
+    [property: JsonPropertyName("equalizer")] FlyoutEqualizerState Equalizer,
+    // Filled in by ShortDropMemory; the name and battery are then the last known ones.
+    [property: JsonPropertyName("isReconnecting")] bool IsReconnecting = false)
 {
     public static FlyoutState Disconnected { get; } = new(
         IsConnected: false,

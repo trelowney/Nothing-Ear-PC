@@ -5,25 +5,10 @@
         }
     }
 
-    function isElementShown(el) {
-        let cur = el;
-        while (cur && cur.nodeType === 1) {
-            const style = window.getComputedStyle(cur);
-            const opacity = parseFloat(style.opacity || "1");
-            if (style.display === "none" || style.visibility === "hidden" || opacity < 0.85) {
-                return false;
-            }
-            cur = cur.parentElement;
-        }
-        return true;
-    }
-
-    function readVisibleText(id) {
-        const el = document.getElementById(id);
-        if (!el || !isElementShown(el)) {
-            return "";
-        }
-        return (el.textContent || "").replace(/\s+/g, " ").trim();
+    // Whether the element is visible does not matter: the gesture view hides the battery, but its text stays valid.
+    // A missing earbud is written there as DISCONNECTED.
+    function readText(id) {
+        return (document.getElementById(id)?.textContent || "").replace(/\s+/g, " ").trim();
     }
 
     function isDeviceSessionReady() {
@@ -86,7 +71,7 @@
     let lastCase = null;
     let lastCaseText = "";
     function readCasePercent() {
-        const text = readVisibleText("battery-c");
+        const text = readText("battery-c");
         return text && text === lastCaseText ? null : parsePercent(text);
     }
     function showLastCase() {
@@ -322,9 +307,9 @@
             ? firmwareVersion
             : (fwEl ? (fwEl.textContent || "").trim() : "");
 
-        const stereoVal = parsePercent(readVisibleText("battery-s"));
-        const leftVal = parsePercent(readVisibleText("battery-l"));
-        const rightVal = parsePercent(readVisibleText("battery-r"));
+        const stereoVal = parsePercent(readText("battery-s"));
+        const leftVal = parsePercent(readText("battery-l"));
+        const rightVal = parsePercent(readText("battery-r"));
         const caseVal = readCasePercent();
         const isStereo = stereoVal !== null && leftVal === null && rightVal === null;
 
@@ -385,9 +370,9 @@
         if (isDeviceSessionReady()) {
             maybeReportRecognizedDevice(model);
             requestAdvancedBandsOnce();
-            const stereo = parsePercent(readVisibleText("battery-s"));
-            const left = parsePercent(readVisibleText("battery-l"));
-            const right = parsePercent(readVisibleText("battery-r"));
+            const stereo = parsePercent(readText("battery-s"));
+            const left = parsePercent(readText("battery-l"));
+            const right = parsePercent(readText("battery-r"));
             const caseBat = readCasePercent();
 
             const batteryParts = [];
