@@ -117,7 +117,7 @@ public sealed class LinuxPhase1Tests
         Assert.DoesNotContain("\"BluetoothAddress\"", bootstrap, StringComparison.Ordinal);
         Assert.Contains("window.__earAppVersion = \"", bootstrap, StringComparison.Ordinal);
         Assert.Contains("window.__earPlatform = \"linux\";", bootstrap, StringComparison.Ordinal);
-        Assert.Equal("2.3.0", LinuxDesktopBridgeHelpers.GetAppVersion());
+        Assert.Equal("2.4.0", LinuxDesktopBridgeHelpers.GetAppVersion());
 
         var mainControlHtml = LinuxVirtualAssetRouter.InjectDesktopLayerIntoMainControlHtml("<html><head><title>ear (web)</title></head><body></body></html>");
         Assert.DoesNotContain("serial-polyfill.js", mainControlHtml, StringComparison.OrdinalIgnoreCase);

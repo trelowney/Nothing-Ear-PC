@@ -144,6 +144,16 @@ public sealed class FlyoutTests
                     Assert.Equal(4, window.EqModesItemsControl.Items.Count);
                     Assert.Equal(2, window.DualDevicesItemsControl.Items.Count);
 
+                    window.UpdateState(FlyoutState.Disconnected with { DeviceName = "Nothing Ear", Battery = state.Battery, IsReconnecting = true });
+                    Assert.Equal(("Nothing Ear", "Reconnecting..."), (window.HeaderDeviceName.Text, window.HeaderStatusText.Text));
+                    Assert.Equal(("85%", "90%", 0.5), (window.LeftBatText.Text, window.RightBatText.Text, window.EarbudsBatteryGrid.Opacity));
+                    Assert.Equal((Visibility.Visible, Visibility.Collapsed), (window.EarbudsBatteryGrid.Visibility, window.DisconnectedBatteryPanel.Visibility));
+                    Assert.False(window.AncOnBtn.IsEnabled);
+                    window.UpdateState(FlyoutState.Disconnected);
+                    Assert.Equal(("Disconnected", Visibility.Visible), (window.HeaderStatusText.Text, window.DisconnectedBatteryPanel.Visibility));
+                    window.UpdateState(state);
+                    Assert.Equal(1.0, window.EarbudsBatteryGrid.Opacity);
+
                     window.ShowQuickSettingsView();
                     Assert.Equal(Visibility.Collapsed, window.MainPanelView.Visibility);
                     Assert.Equal(Visibility.Visible, window.QuickSettingsPanelView.Visibility);
@@ -237,7 +247,7 @@ public sealed class FlyoutTests
                     window.ApplyTheme(isLight: true, animate: true);
                     PumpDispatcher(400);
                     AssertLightBrushes(window);
-                    Assert.Contains("v2.3.0", window.FlyoutVersionText.Text, StringComparison.Ordinal);
+                    Assert.Contains("v2.4.0", window.FlyoutVersionText.Text, StringComparison.Ordinal);
                 }
                 finally
                 {

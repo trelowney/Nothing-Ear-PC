@@ -3,7 +3,7 @@
 %global __strip /bin/true
 
 Name:           nothing-ear-pc
-Version:        %{?_version:%{_version}}%{!?_version:2.3.0}
+Version:        %{?_version:%{_version}}%{!?_version:2.4.0}
 Release:        1%{?dist}
 Summary:        Native desktop companion for Nothing and CMF audio devices
 License:        AGPL-3.0-only

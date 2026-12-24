@@ -6,10 +6,14 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ---
 
-## [Unreleased]
+## [2.4.0] — 2026-12-24 (trelowney fork)
 
 ### Added
 - The codec is shown on Windows without the Alternative A2DP Driver too, with the bitrate and sampling rate when Windows reports them. Windows reports them when the headphones connect, so the bitrate is the agreed one and not a live measurement. Windows allows this only to administrators and to members of the group Performance Log Users; other accounts still see "Connected".
+
+### Fixed
+- When the headphones close the connection for a moment, the tray panel keeps their last known battery levels, dimmed, with "Reconnecting..." for up to 30 seconds. Before, the levels vanished at once.
+- The tray panel no longer loses the battery of the earbuds while the gesture settings are open in the app window.
 
 ---
 
