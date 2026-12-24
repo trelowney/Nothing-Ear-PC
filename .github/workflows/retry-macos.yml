@@ -1,0 +1,67 @@
+# GitHub often has no free Mac and gives up after 15 minutes. This starts such a build again until it gets one.
+# A build that really failed is left alone.
+name: Repeat macOS build without a free machine
+
+on:
+  workflow_run:
+    workflows: ["macOS Build, Verification & Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Number of the macOS run to look after
+        required: true
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-macos-${{ inputs.run_id || github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    # Later attempts are followed by the job that started them.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+    steps:
+      - name: Repeat until a machine is free
+        shell: bash
+        run: |
+          say() { echo "$1" | tee -a "${GITHUB_STEP_SUMMARY}"; }
+          run() { gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}" --jq "$1"; }
+          [[ "${RUN_ID}" =~ ^[0-9]+$ ]] || { say "Not a run number."; exit 1; }
+          refused=0
+          while (( SECONDS < 5 * 3600 )); do
+            # A short outage of GitHub must not end the watch.
+            status="$(run .status || true)"
+            if [[ "${status}" != completed ]]; then sleep 60; continue; fi
+            conclusion="$(run .conclusion || true)"
+            if [[ "${conclusion}" == success ]]; then say "The macOS build is done."; exit 0; fi
+
+            jobs="$(gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')" || { sleep 60; continue; }
+            waiting=0
+            for job in ${jobs}; do
+              messages="$(gh api "repos/${GH_REPO}/check-runs/${job}/annotations" --jq '.[].message')" || { sleep 60; continue 2; }
+              if grep -q "not acquired by Runner" <<< "${messages}"; then waiting=1; else say "Job ${job} ended for another reason, so nothing is repeated."; exit 0; fi
+            done
+            if [[ ${waiting} == 0 ]]; then say "No job was waiting for a machine."; exit 0; fi
+
+            sleep 30
+            if gh run rerun "${RUN_ID}" --failed; then
+              refused=0
+              say "$(date -u +%H:%M) UTC: no free Mac, started again."
+            elif (( ++refused >= 5 )); then
+              # GitHub allows 50 repeats of one run.
+              say "GitHub does not allow another repeat."
+              exit 1
+            fi
+            sleep 60
+          done
+          say "Still waiting, a new watch takes over."
+          gh workflow run retry-macos.yml -f run_id="${RUN_ID}"
