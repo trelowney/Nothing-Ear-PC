@@ -219,6 +219,7 @@
   "Audio Quality": "Kvalita zvuku",
   "Personal Sound Profile": "Osobní zvukový profil",
   "The driver lowered the quality because the Bluetooth signal cannot keep up.": "Ovladač snížil kvalitu, protože bluetooth signál nestíhá.",
+  "Windows reports this when the headphones connect. It is not measured live.": "Windows to hlásí při připojení sluchátek. Není to živě měřený údaj.",
   "Keep personal sound profile on": "Hlídat osobní zvukový profil",
   "Turns it back on when it switches off by itself. Turning it off in this app is respected.": "Když se sám vypne, znovu ho zapne. Vypnutí v této aplikaci respektuje.",
   "The personal sound profile switched off by itself. It is on again.": "Osobní zvukový profil se sám vypnul. Už je zase zapnutý.",

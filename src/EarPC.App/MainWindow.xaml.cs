@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly HeadphoneAutomation _automation;
     private System.Windows.Threading.DispatcherTimer? _profileTimer;
     private A2dpStatus? _audioStatus;
+    private WindowsCodecWatcher? _codecWatcher;
     private CaseBatteryMemory? _caseBattery;
     private bool _exitRestoreDone;
     private bool _updateOffered;
@@ -194,6 +195,7 @@ public partial class MainWindow : Window
                     UpdateAudioStatus();
                 };
                 _profileTimer.Start();
+                StartCodecWatcher();
                 _ = RunUpdateMonitorAsync(_autoConnectCts.Token);
             }
         }
@@ -287,6 +289,9 @@ public partial class MainWindow : Window
         _profileTimer?.Stop();
         try { _autoConnectCts.Cancel(); } catch { }
         _autoConnectCts.Dispose();
+
+        _codecWatcher?.Dispose();
+        _codecWatcher = null;
 
         _hotkeys?.Dispose();
         _hotkeys = null;
@@ -548,7 +553,7 @@ public partial class MainWindow : Window
                     _automation.PersonalSoundReported(
                         doc.RootElement.GetProperty("source").GetString() == "user",
                         doc.RootElement.GetProperty("enabled").GetBoolean(),
-                        A2dpStatusReader.Read(Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress)?.Codec == "LDAC");
+                        ReadAudioStatus().Status?.Codec == "LDAC");
                     break;
 
                 case "connectRemembered":
@@ -967,9 +972,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private void StartCodecWatcher()
+    {
+        var watcher = new WindowsCodecWatcher();
+        uint error = watcher.Start();
+        if (error == 0)
+        {
+            _codecWatcher = watcher;
+            return;
+        }
+        _diagnostics.Record("SYS", "codec", error == 5
+            ? "Windows shows the codec only to administrators and to members of the group Performance Log Users."
+            : $"The codec cannot be read from Windows (error {error}).");
+    }
+
+    /// <summary>The Alternative A2DP Driver knows the live state. Windows only tells what was agreed at the connection.</summary>
+    private (A2dpStatus? Status, bool IsLive) ReadAudioStatus()
+    {
+        string? address = Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress;
+        return A2dpStatusReader.Read(address) is { } live ? (live, true) : (_codecWatcher?.Read(address), false);
+    }
+
     private void UpdateAudioStatus()
     {
-        A2dpStatus? audio = _latestFlyoutState.IsConnected ? A2dpStatusReader.Read(Volatile.Read(ref _activeBluetoothAddress) ?? _settings.LastDeviceAddress) : null;
+        (A2dpStatus? audio, bool isLive) = _latestFlyoutState.IsConnected ? ReadAudioStatus() : default;
         if (audio == _audioStatus)
         {
             return;
@@ -979,7 +1005,8 @@ public partial class MainWindow : Window
         AudioText.Text = audio is null ? "" : audio.Summary + (audio.IsReduced ? " ↓" : "");
         AudioPill.ToolTip = audio is null ? null
             : audio.IsReduced ? $"{audio.Details}\n{UiText.T("The driver lowered the quality because the Bluetooth signal cannot keep up.")}"
-            : audio.Details;
+            : isLive ? audio.Details
+            : $"{audio.Details}\n{UiText.T("Windows reports this when the headphones connect. It is not measured live.")}";
         _flyoutWindow?.UpdateAudio(audio);
     }
 

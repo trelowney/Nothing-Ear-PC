@@ -6,6 +6,13 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ---
 
+## [Unreleased]
+
+### Added
+- The codec is shown on Windows without the Alternative A2DP Driver too, with the bitrate and sampling rate when Windows reports them. Windows reports them when the headphones connect, so the bitrate is the agreed one and not a live measurement. Windows allows this only to administrators and to members of the group Performance Log Users; other accounts still see "Connected".
+
+---
+
 ## [2.3.0] — 2026-12-24 (trelowney fork)
 
 ### Added
