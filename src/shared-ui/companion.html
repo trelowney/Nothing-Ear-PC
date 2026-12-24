@@ -56,7 +56,7 @@ pre { margin:0; flex:1; overflow:auto; font:11px/1.5 ui-monospace,Menlo,Consolas
 #panel .seg { display:flex; gap:6px; } #panel .seg button { flex:1; padding:7px 4px; border-radius:10px; }
 .bat { flex:1; text-align:center; } .bat b { display:block; font-size:15px; }
 .bat i { display:block; height:4px; border-radius:2px; background:var(--line); margin-top:4px; overflow:hidden; } .bat i::after { content:""; display:block; height:100%; width:var(--p,0%); background:var(--green); }
-.bat.last b,.bat.last i { opacity:.5; }
+.bat .hint { white-space:nowrap; } .bat.last b,.bat.last i { opacity:.5; }
 .volume { display:flex; align-items:center; gap:10px; }
 input[type=range] { -webkit-appearance:none; appearance:none; flex:1; min-width:0; height:18px; margin:0; background:none; }
 input[type=range]::-webkit-slider-runnable-track { height:5px; border-radius:3px; background:linear-gradient(to right,var(--on) var(--p,0%),var(--line) var(--p,0%)); }
