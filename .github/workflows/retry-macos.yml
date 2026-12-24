@@ -16,13 +16,13 @@ permissions:
   actions: write
   checks: read
 
-concurrency:
-  group: retry-macos-${{ inputs.run_id || github.event.workflow_run.id }}
-
 jobs:
   retry:
     # Later attempts are followed by the job that started them.
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1)
+    # Here and not for the whole workflow, so that skipped ones do not wait in the list.
+    concurrency:
+      group: retry-macos-${{ inputs.run_id || github.event.workflow_run.id }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
