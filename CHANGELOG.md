@@ -6,7 +6,7 @@ If you run into any bugs, device connection failures, or UI issues, please [open
 
 ---
 
-## [Unreleased]
+## [2.4.1] — 2026-12-31 (trelowney fork)
 
 ### Changed
 - Smaller downloads. The product images are shrunk to at most 512 pixels when the app is built, which is still more than three times the size shown. The portable EXE for Windows is 85 MB instead of 173 MB. Idea and first version by [iampaulc](https://github.com/trelowney/Nothing-Ear-PC/pull/1).
