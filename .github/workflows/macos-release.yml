@@ -42,6 +42,11 @@ jobs:
           git -C ear-web fetch --depth 1 origin "${EAR_WEB_COMMIT}"
           git -C ear-web checkout FETCH_HEAD
 
+      - name: Shrink the ear-web images
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --target "$RUNNER_TEMP/pillow" pillow==12.0.0
+          PYTHONPATH="$RUNNER_TEMP/pillow" python3 scripts/optimize-ear-web.py ear-web
+
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:

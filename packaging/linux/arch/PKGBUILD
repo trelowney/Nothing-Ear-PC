@@ -9,7 +9,7 @@ url="https://github.com/trelowney/Nothing-Ear-PC"
 license=('AGPL-3.0-only')
 depends=('gtk3' 'webkit2gtk-4.1' 'bluez' 'xdg-utils' 'icu')
 optdepends=('libpulse: volume slider in the tray panel')
-makedepends=('dotnet-sdk>=10.0' 'git')
+makedepends=('dotnet-sdk>=10.0' 'git' 'python-pillow')
 options=('!strip' '!debug')
 source=(
   "${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz"
@@ -22,6 +22,7 @@ prepare() {
   cd "${srcdir}/Nothing-Ear-PC-${pkgver}"
   rm -rf ear-web
   ln -s "${srcdir}/ear-web-${_earweb_commit}" ear-web
+  python scripts/optimize-ear-web.py ear-web
 }
 
 build() {

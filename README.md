@@ -176,6 +176,8 @@ Install Git and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/1
 | Linux | `dotnet test src/linux/EarPC.Linux.slnx -c Release` | `bash scripts/build-linux-release.sh all` |
 | macOS | `NothingEarPC --self-test` on the built app | `bash scripts/build-macos-release.sh osx-arm64` or `osx-x64` |
 
+The downloads contain smaller product images. To get the same in your own packages, install [Pillow](https://pypi.org/project/pillow/) and run `python scripts/optimize-ear-web.py` once ear-web has been fetched, before you build.
+
 Outputs go to `dist/windows/`, `dist/linux/` and `dist/macos/`. Linux packaging uses `dpkg-deb`, `rpmbuild` and `appimagetool` when available. See the [Arch recipe](packaging/linux/arch/PKGBUILD), [Flatpak manifest](packaging/linux/flatpak/io.github.mr1124.nothing_ear_pc.yml), [developer documentation](docs/README.md) and [contribution guide](CONTRIBUTING.md).
 
 ## License
@@ -184,7 +186,7 @@ This fork keeps the license of the original project, [AGPL-3.0-only](LICENSE). Y
 
 ## Credits
 
-Original app built by [MR-1124](https://github.com/MR-1124) with [radiance-project/ear-web](https://github.com/radiance-project/ear-web). Thanks to RapidZapper, Bendix and DerrenGoneDigital for the upstream work.
+Original app built by [MR-1124](https://github.com/MR-1124) with [radiance-project/ear-web](https://github.com/radiance-project/ear-web). Thanks to RapidZapper, Bendix and DerrenGoneDigital for the upstream work, and to [iampaulc](https://github.com/iampaulc) for the smaller downloads.
 
 [AGPL-3.0-only](LICENSE) · [Changelog](CHANGELOG.md) · [Support the original author](https://buymeacoffee.com/mr1124)
 
